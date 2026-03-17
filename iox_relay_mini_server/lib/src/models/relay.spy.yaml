@@ -1,0 +1,19 @@
+class: Relay
+fields:
+  id: int?
+  relayNumber: int
+  name: String
+  state: RelayState, default=deEnergized
+  gpioPin: int
+  showCycleOption: bool, default=true
+  showOnOffOption: bool, default=false
+  showOnHomeScreen: bool, default=true
+  cycleDurationSec: int, default=30
+  redIsEnergized: bool, default=true
+  onText: String, default='On'
+  offText: String, default='Off'
+  defaultRelayState: RelayState, default=deEnergized
+  cycleButtonLabel: String?, default='Cycle Relay'
+  turnOnButtonLabel: String?, default='Turn Equipment On'
+  turnOffButtonLabel: String?, default='Turn Equipment Off'
+  rules: List<RelayRule>?

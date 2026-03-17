@@ -1,0 +1,1 @@
+{"isEntrypoint":false,"deps":["http|lib/http.dart","serverpod_client|lib/serverpod_client.dart","serverpod_client|lib/src/serverpod_client_shared_private.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["async"],"hasMain":false}

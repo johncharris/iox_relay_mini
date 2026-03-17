@@ -1,0 +1,5 @@
+class: TimeOperationResult
+fields:
+  status: int
+  message: String?
+  error: String?

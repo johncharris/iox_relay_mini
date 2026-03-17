@@ -1,0 +1,27 @@
+# IOX Relay Mini - Development configuration
+# Serverpod Mini: no database or Redis config needed (uses SQLite via Drift)
+
+# Configuration for the main API server.
+apiServer:
+  port: 8083
+  publicHost: localhost
+  publicPort: 8080
+  publicScheme: http
+
+# Configuration for the Insights server.
+insightsServer:
+  port: 8081
+  publicHost: localhost
+  publicPort: 8081
+  publicScheme: http
+
+# Configuration for the web server.
+webServer:
+  port: 8082
+  publicHost: localhost
+  publicPort: 8082
+  publicScheme: http
+
+sessionLogs:
+  persistentEnabled: false
+  consoleEnabled: true

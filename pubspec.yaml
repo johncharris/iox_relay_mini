@@ -1,0 +1,10 @@
+name: _
+publish_to: none
+
+environment:
+  sdk: '^3.8.0'
+
+workspace:
+  - iox_relay_mini_client
+  - iox_relay_mini_server
+

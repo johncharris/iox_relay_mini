@@ -1,0 +1,5 @@
+enum: PortForwardProtocol
+values:
+  - tcp
+  - udp
+  - both

@@ -1,0 +1,9 @@
+class: RelayEvent
+fields:
+  id: int?
+  rule: RelayRule?
+  timestamp: DateTime
+  state: RelayState
+  triggerSource: RelayTriggerSource
+  relayId: int
+  reason: String?

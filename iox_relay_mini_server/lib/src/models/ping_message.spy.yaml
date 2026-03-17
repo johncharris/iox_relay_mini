@@ -1,0 +1,7 @@
+class: PingMessage
+fields:
+  timestamp: DateTime
+  relayId: int
+  success: bool
+  address: String
+  message: String

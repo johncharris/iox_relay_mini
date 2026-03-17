@@ -1,0 +1,1 @@
+{"isEntrypoint":true,"deps":["web|lib/web.dart","iox_relay_mini_jaspr|lib/serverpod_client.dart","iox_relay_mini_jaspr|lib/auth/jaspr_auth_key_provider.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["async","js_interop"],"hasMain":false}

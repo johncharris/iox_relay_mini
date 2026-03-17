@@ -1,0 +1,1 @@
+{"isEntrypoint":false,"deps":["uuid|lib/uuid.dart","serverpod_serialization|lib/src/pgvector.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["typed_data"],"hasMain":false}

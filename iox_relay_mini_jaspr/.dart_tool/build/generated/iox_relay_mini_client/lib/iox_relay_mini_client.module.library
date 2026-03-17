@@ -1,0 +1,1 @@
+{"isEntrypoint":true,"deps":["iox_relay_mini_client|lib/src/protocol/protocol.dart","serverpod_client|lib/serverpod_client.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":[],"hasMain":false}

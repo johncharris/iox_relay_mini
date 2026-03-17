@@ -1,0 +1,50 @@
+#!/bin/sh
+
+DAEMON="iox_relay_mini_server"
+DAEMON_PATH="/opt/iox-relay"
+DAEMON_BIN="$DAEMON_PATH/$DAEMON"
+PIDFILE="/var/run/$DAEMON.pid"
+WRAPPER="/opt/iox-relay/start.sh"
+
+DAEMON_ARGS="--mode production --server-id default --logging normal --role monolith"
+
+start() {
+	printf 'Starting %s: ' "$DAEMON"
+	start-stop-daemon -b -m -S -q -p "$PIDFILE" -x "$WRAPPER"
+	status=$?
+	if [ "$status" -eq 0 ]; then
+		echo "OK"
+	else
+		echo "FAIL"
+	fi
+	return "$status"
+}
+
+stop() {
+	printf 'Stopping %s: ' "$DAEMON"
+	start-stop-daemon -K -q -p "$PIDFILE"
+	status=$?
+	if [ "$status" -eq 0 ]; then
+		rm -f "$PIDFILE"
+		echo "OK"
+	else
+		echo "FAIL"
+	fi
+	return "$status"
+}
+
+restart() {
+	stop
+	sleep 1
+	start
+}
+
+case "$1" in
+	start|stop|restart)
+		"$1";;
+	reload)
+		restart;;
+	*)
+		echo "Usage: $0 {start|stop|restart|reload}"
+		exit 1
+esac

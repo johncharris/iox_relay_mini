@@ -1,0 +1,1 @@
+{"isEntrypoint":false,"deps":["meta|lib/meta.dart","serverpod_client|lib/serverpod_client.dart","serverpod_client|lib/src/method_stream/method_stream_connection_details.dart","serverpod_client|lib/src/util/lock.dart","web_socket_channel|lib/web_socket_channel.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["async"],"hasMain":false}

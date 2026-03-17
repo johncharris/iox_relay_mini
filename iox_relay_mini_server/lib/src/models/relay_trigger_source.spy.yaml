@@ -1,0 +1,4 @@
+enum: RelayTriggerSource
+values:
+  - rule
+  - api

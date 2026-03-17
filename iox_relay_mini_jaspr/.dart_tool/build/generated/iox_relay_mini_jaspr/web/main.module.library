@@ -1,0 +1,1 @@
+{"isEntrypoint":true,"deps":["jaspr|lib/client.dart","iox_relay_mini_jaspr|lib/app.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":[],"hasMain":true}

@@ -1,0 +1,5 @@
+class: VoltageReading
+fields:
+  id: int?
+  timestamp: DateTime
+  voltage: double

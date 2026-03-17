@@ -1,0 +1,27 @@
+class: Settings
+fields:
+  id: int?
+  name: String, default='IOX Relay'
+  description: String, default=''
+  maintainerContactInfo: String, default=''
+  location: String, default=''
+  smtpHost: String, default=''
+  smtpPort: int, default=587
+  smtpUsername: String, default=''
+  smtpPassword: String, default=''
+  smtpFromEmail: String, default=''
+  smtpFromName: String, default='IOX Relay System'
+  smtpUseTls: bool, default=true
+  smtpUseStartTls: bool, default=true
+  relayNotificationEnabled: bool, default=false
+  relayNotificationEmail: String, default=''
+  relayNotificationPreventDuplicates: bool, default=true
+  relayNotificationCooldownMinutes: int, default=5
+  deviceRestartNotificationEnabled: bool, default=false
+  deviceRestartNotificationEmail: String, default=''
+  voltageNotificationEnabled: bool, default=false
+  voltageNotificationEmail: String, default=''
+  voltageHighThreshold: double, default=14.0
+  voltageLowThreshold: double, default=11.0
+  ioxNetEnabled: bool, default=false
+  deviceStartTime: DateTime?

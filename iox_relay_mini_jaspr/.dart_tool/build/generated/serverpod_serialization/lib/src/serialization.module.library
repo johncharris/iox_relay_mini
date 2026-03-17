@@ -1,0 +1,1 @@
+{"isEntrypoint":false,"deps":["serverpod_serialization|lib/serverpod_serialization.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["convert","typed_data"],"hasMain":false}

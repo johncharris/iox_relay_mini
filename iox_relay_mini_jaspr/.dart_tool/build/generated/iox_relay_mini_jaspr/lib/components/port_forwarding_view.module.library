@@ -1,0 +1,1 @@
+{"isEntrypoint":true,"deps":["jaspr|lib/jaspr.dart","jaspr|lib/dom.dart","iox_relay_mini_client|lib/iox_relay_mini_client.dart","iox_relay_mini_jaspr|lib/serverpod_client.dart","iox_relay_mini_jaspr|lib/utils/event_helpers.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":[],"hasMain":false}

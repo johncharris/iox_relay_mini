@@ -1,0 +1,4 @@
+class: ProductInfo
+fields:
+  productVersion: String
+  productName: String

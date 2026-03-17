@@ -1,0 +1,9 @@
+class: PortForwardServiceStatusDto
+fields:
+  available: bool
+  initialized: bool
+  ipForwardingEnabled: bool?
+  tableName: String?
+  chainName: String?
+  activeRules: int?
+  error: String?

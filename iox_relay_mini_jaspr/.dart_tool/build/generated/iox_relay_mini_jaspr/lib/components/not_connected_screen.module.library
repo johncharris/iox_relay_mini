@@ -1,0 +1,1 @@
+{"isEntrypoint":true,"deps":["iox_relay_mini_jaspr|lib/components/relay_contact_diagram.dart","iox_relay_mini_jaspr|lib/constants/theme.dart","iox_relay_mini_jaspr|lib/services/connection_service.dart","jaspr|lib/jaspr.dart","jaspr|lib/dom.dart","jaspr_router|lib/jaspr_router.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["async"],"hasMain":false}

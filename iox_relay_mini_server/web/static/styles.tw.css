@@ -1,0 +1,144 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Industrial Theme Custom Styles */
+@layer components {
+  .sidebar-link {
+    @apply flex items-center px-6 py-3 text-sm transition-all duration-200;
+  }
+
+  .sidebar-link:hover {
+    @apply bg-blue-500 bg-opacity-10;
+  }
+
+  .sidebar-link.active {
+    @apply bg-blue-500 bg-opacity-15 border-l-[3px] border-blue-500;
+  }
+
+  .status-pulse {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .relay-card {
+    @apply transition-transform duration-200 ease-in-out;
+  }
+
+  .relay-card:hover {
+    @apply -translate-y-0.5 shadow-xl;
+  }
+}
+
+/* Mobile optimizations */
+@media (max-width: 768px) {
+  .sidebar-category {
+    font-size: 0.7rem;
+  }
+  .sidebar-link {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+  }
+  .sidebar-link svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+/* Main content width adjustment for mobile */
+@media (max-width: 1024px) {
+  #main-content {
+    width: 100%;
+  }
+}
+
+/* Sidebar Navigation */
+.sidebar-nav {
+  width: 16rem; /* w-64 */
+  background-color: #1a1f2e; /* bg-industrial-900 */
+  color: white;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.3s;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 50;
+}
+
+/* Default state - sidebar closed on mobile */
+.sidebar-nav.sidebar-closed {
+  transform: translateX(-100%);
+}
+
+.sidebar-nav.sidebar-open {
+  transform: translateX(0);
+}
+
+/* Desktop: Sidebar always visible and relative positioned */
+@media (min-width: 1024px) {
+  .sidebar-nav {
+    position: relative;
+    z-index: auto;
+    transform: translateX(0) !important; /* Always visible on desktop */
+  }
+
+  .sidebar-nav.sidebar-closed,
+  .sidebar-nav.sidebar-open {
+    transform: translateX(0) !important;
+  }
+}
+
+/* Mobile overlay */
+.mobile-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  z-index: 40;
+}
+
+/* Only show overlay on mobile screens (below lg breakpoint) */
+@media (max-width: 1023px) {
+  .mobile-overlay.active {
+    display: block;
+  }
+}
+
+/* Mobile close button - only show on mobile */
+.mobile-close-btn {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .mobile-close-btn {
+    display: block;
+  }
+}
+
+/* Mobile menu button - only show on mobile */
+.mobile-menu-btn {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .mobile-menu-btn {
+    display: block;
+  }
+}
+
+/* Hide table columns on mobile */
+@media (max-width: 640px) {
+  .hide-mobile {
+    display: none;
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: .5;
+  }
+}

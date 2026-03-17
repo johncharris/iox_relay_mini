@@ -1,0 +1,62 @@
+auth:
+  - login:
+  - changePassword:
+  - logout:
+  - validateSession:
+deviceMetric:
+  - watchVoltage:
+deviceSettings:
+  - getSettings:
+  - getUptimeSeconds:
+  - setGeneralSettings:
+  - setSmtpSettings:
+  - setIoxNetSettings:
+  - testSmtpConnection:
+  - rebootDevice:
+  - getProductInfo:
+ioxNet:
+  - getStatus:
+  - setHostname:
+  - startIoxNet:
+  - stopIoxNet:
+  - disableIoxNet:
+  - enableIoxNet:
+pingWatch:
+  - watchPingMessages:
+  - getRecentPingMessages:
+portForwarding:
+  - getPortForwards:
+  - getPortForward:
+  - createPortForward:
+  - updatePortForward:
+  - deletePortForward:
+  - togglePortForward:
+  - applyAllPortForwards:
+  - getServiceStatus:
+  - testPortForward:
+  - getTrafficStats:
+relayEvents:
+  - getRelayEvents:
+  - getAllRelayEvents:
+  - clearEvents:
+  - clearAllEvents:
+relayRules:
+  - addRelayRule:
+  - updateRelayRule:
+  - deleteRelayRule:
+relays:
+  - getRelays:
+  - getRelayByNumber:
+  - updateRelay:
+  - setRelayEnergizedState:
+  - cycleRelay:
+  - relayStream:
+reset:
+  - reset:
+time:
+  - getSystemTime:
+  - setTimeZone:
+  - setHardwareClock:
+voltageHistory:
+  - getVoltageReadings:
+  - exportVoltageReadingsCsv:

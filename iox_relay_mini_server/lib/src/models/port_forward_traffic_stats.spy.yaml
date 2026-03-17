@@ -1,0 +1,11 @@
+class: PortForwardTrafficStats
+fields:
+  portForwardId: int?
+  name: String
+  protocol: String
+  externalPort: int
+  targetHost: String
+  internalPort: int
+  packetsCount: int
+  bytesTransferred: int
+  timestamp: DateTime

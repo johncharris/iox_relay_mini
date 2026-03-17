@@ -1,0 +1,12 @@
+class: PortForward
+fields:
+  id: int?
+  name: String
+  externalPortStart: int
+  externalPortEnd: int?
+  internalPortStart: int
+  internalPortEnd: int?
+  targetHost: String
+  protocol: PortForwardProtocol, default=tcp
+  isEnabled: bool, default=true
+  description: String?

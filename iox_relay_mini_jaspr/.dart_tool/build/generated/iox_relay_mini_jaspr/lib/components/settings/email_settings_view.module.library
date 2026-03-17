@@ -1,0 +1,1 @@
+{"isEntrypoint":true,"deps":["iox_relay_mini_client|lib/iox_relay_mini_client.dart","iox_relay_mini_jaspr|lib/components/settings/smtp_settings_view.dart","jaspr|lib/jaspr.dart","jaspr|lib/dom.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":[],"hasMain":false}

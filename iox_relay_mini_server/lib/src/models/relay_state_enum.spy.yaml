@@ -1,0 +1,4 @@
+enum: RelayState
+values:
+  - deEnergized
+  - energized

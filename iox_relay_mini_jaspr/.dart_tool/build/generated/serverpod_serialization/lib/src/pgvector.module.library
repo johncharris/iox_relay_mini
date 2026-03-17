@@ -1,0 +1,1 @@
+{"isEntrypoint":false,"deps":["serverpod_serialization|lib/src/pgvector/bit.dart","serverpod_serialization|lib/src/pgvector/halfvec.dart","serverpod_serialization|lib/src/pgvector/sparsevec.dart","serverpod_serialization|lib/src/pgvector/vector.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":[],"hasMain":false}

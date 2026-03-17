@@ -1,0 +1,1 @@
+{"isEntrypoint":false,"deps":["serverpod_serialization|lib/serverpod_serialization.dart","serverpod_serialization|lib/src/websocket_message_keys.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["convert"],"hasMain":false}

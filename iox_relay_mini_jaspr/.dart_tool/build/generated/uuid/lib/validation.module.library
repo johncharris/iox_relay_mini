@@ -1,0 +1,1 @@
+{"isEntrypoint":true,"deps":["uuid|lib/parsing.dart","uuid|lib/enums.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["typed_data"],"hasMain":false}

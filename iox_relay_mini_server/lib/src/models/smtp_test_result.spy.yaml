@@ -1,0 +1,4 @@
+class: SmtpTestResult
+fields:
+  success: bool
+  message: String

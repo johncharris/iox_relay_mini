@@ -1,0 +1,7 @@
+class: IoxNetStatus
+fields:
+  hostname: String
+  isRunning: bool
+  statusMessage: String
+  managementUrl: String
+  needsConfiguration: bool

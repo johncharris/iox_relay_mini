@@ -1,0 +1,4 @@
+enum: RelayTrigger
+values:
+  - daily
+  - ping

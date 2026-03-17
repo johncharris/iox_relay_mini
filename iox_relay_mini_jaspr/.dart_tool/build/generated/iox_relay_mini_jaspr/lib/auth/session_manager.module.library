@@ -1,0 +1,1 @@
+{"isEntrypoint":true,"deps":["iox_relay_mini_jaspr|lib/auth/jaspr_auth_key_provider.dart","iox_relay_mini_jaspr|lib/serverpod_client.dart","jaspr|lib/jaspr.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":[],"hasMain":false}

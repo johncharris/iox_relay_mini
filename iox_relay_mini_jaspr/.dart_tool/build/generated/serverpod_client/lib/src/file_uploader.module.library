@@ -1,0 +1,1 @@
+{"isEntrypoint":false,"deps":["http|lib/http.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":["convert","typed_data","async"],"hasMain":false}

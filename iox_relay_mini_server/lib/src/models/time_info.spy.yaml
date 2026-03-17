@@ -1,0 +1,5 @@
+class: TimeInfo
+fields:
+  timeZone: String
+  ntp: bool
+  dateTime: DateTime

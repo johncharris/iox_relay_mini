@@ -1,0 +1,7 @@
+class: PortForwardTestResultDto
+fields:
+  success: bool
+  portForwardName: String?
+  targetReachable: bool?
+  message: String
+  error: String?

@@ -1,0 +1,4 @@
+class: IoxNetOperationResult
+fields:
+  success: bool
+  message: String

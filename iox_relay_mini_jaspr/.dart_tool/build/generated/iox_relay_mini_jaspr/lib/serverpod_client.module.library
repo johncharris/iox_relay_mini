@@ -1,0 +1,1 @@
+{"isEntrypoint":true,"deps":["iox_relay_mini_client|lib/iox_relay_mini_client.dart","iox_relay_mini_jaspr|lib/auth/jaspr_auth_key_provider.dart","iox_relay_mini_jaspr|lib/auth/session_manager.dart","iox_relay_mini_jaspr|lib/services/connection_service.dart","web|lib/web.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":[],"hasMain":false}

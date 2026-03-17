@@ -1,0 +1,1 @@
+{"isEntrypoint":true,"deps":["jaspr|lib/jaspr.dart","jaspr|lib/dom.dart","jaspr_router|lib/jaspr_router.dart"],"parts":[],"conditionalDeps":[],"sdkDeps":[],"hasMain":false}
