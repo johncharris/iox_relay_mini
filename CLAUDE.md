@@ -4,150 +4,140 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-IOX Relay Mini is a scaled-down IoT relay control system built with Dart on **Serverpod Mini** (no PostgreSQL dependency). It uses **SQLite via Drift** for persistence and provides a Jaspr web frontend.
+IOX Relay Mini is an IoT relay control system with two independent target platforms:
 
-### Components
-- **iox_relay_mini_server**: Serverpod Mini backend with Drift/SQLite database
-- **iox_relay_mini_client**: Generated Serverpod client library
-- **iox_relay_mini_jaspr**: Web frontend built with Jaspr framework
+- **Raspberry Pi** (`iox_relay_mini_server` + `iox_relay_mini_jaspr`): Dart/Serverpod Mini backend with Drift/SQLite, Jaspr frontend
+- **ESP32-P4** (`p4/firmware` + `p4/webapp`): C/ESP-IDF firmware with flat-file JSON store + LittleFS, same Jaspr frontend rebuilt as plain REST/WebSocket (no Serverpod)
 
-### Key Differences from iox_relay_dart (full version)
-- **No PostgreSQL/TimescaleDB** - uses SQLite via Drift ORM
-- **No Serverpod ORM** - all database operations through Drift
-- **No serverpod_auth** - custom authentication with SHA-256 password hashing and session tokens
-- **No MQTT/Sparkplug** - removed all industrial protocol integrations
-- **No HMI editor** - removed SCADA/HMI functionality
-- **No sensors/Modbus** - no analog/digital inputs, no Modbus master/slave
-- **No historian** - no time-series data recording (relay events stored in SQLite with 30-day retention)
-- **Single user auth** - admin user with password change only
-- **4 relay outputs only** - GPIO-controlled relays, no analog/digital inputs
+Do not modify `iox_relay_mini_jaspr` for P4 changes — `p4/webapp` is a separate standalone copy with its own package name (`iox_relay_p4_webapp`).
 
-## Development Commands
+---
 
-### Server Development
+## Raspberry Pi Stack
+
+### Development Commands
 ```bash
+# Server
 cd iox_relay_mini_server
-
-# Run the server
-./start.sh                    # Development mode (default)
-./start.sh production         # Production mode
-dart bin/main.dart             # Direct run
-
-# Generate protocol code after model changes
-serverpod generate
-
-# Generate Drift database code after table changes
-dart run build_runner build
-
-# Run tests
-dart test
-
-# Check for errors
+./start.sh                   # dev mode (config/development.yaml)
+./start.sh production        # production mode
+dart test                    # run tests
 dart analyze
-```
+serverpod generate           # after editing .spy.yaml models
+dart run build_runner build  # after editing Drift tables in database/tables.dart
 
-### Web Frontend Development (Jaspr)
-```bash
+# Frontend
 cd iox_relay_mini_jaspr
-
-# Development server
-jaspr serve                    # Available at http://localhost:8080
-
-# Build for production
-jaspr build                    # Output in build/jaspr/
-
-# Analyze code
+jaspr serve                  # http://localhost:8080
+jaspr build                  # output: build/jaspr/
 dart analyze
-```
 
-### Building the Project
-```bash
-# Build web frontend only
-./build.sh
-
-# Build web frontend and cross-compile server for ARM64 (Raspberry Pi)
+# Full build (frontend + ARM64 cross-compile)
 ./build.sh --arm64
 ```
 
-## Architecture
+### Architecture
 
-### Database (Drift/SQLite)
-- **No PostgreSQL** - all data in a single SQLite file
-- Database file: `/opt/iox-relay/data/iox_relay.db` (production) or local directory (development)
-- Auto-migration on startup via Drift
-- Tables: Relays, RelayRules, RelayEvents, AppSettings, Users, Sessions, PortForwards
-- 30-day event retention with daily cleanup
+**Database**: Single SQLite file via Drift ORM. Tables: `relays`, `relay_rules`, `relay_events`, `app_settings`, `users`, `sessions`, `port_forwards`. Database at `/opt/iox-relay/data/iox_relay.db` (production).
 
-### Drift/Protocol Naming Pattern
-Drift generates row classes that conflict with Serverpod protocol classes. Solution:
-- Import Drift database with prefix: `import '../database/database.dart' as db;`
-- Use converter functions to bridge: `Relay toProtocol(db.RelayRow row)` and `db.RelayCompanion toCompanion(Relay relay)`
+**Drift/Serverpod naming conflict**: Drift generates row classes with the same names as Serverpod protocol classes. Always import the database with a prefix (`import '../database/database.dart' as db;`) and use explicit converter functions (`Relay toProtocol(db.RelayRow row)`).
 
-### Authentication
-- Custom `AuthenticationHandler` registered with Serverpod
-- SHA-256 password hashing with salt
-- Session tokens stored in SQLite Sessions table
-- Default credentials: admin / admin
-- Bearer token sent in Authorization header
+**Auth**: Custom `AuthenticationHandler` with SHA-256 password hashing. Bearer token stored in SQLite sessions table. Default credentials: `admin`/`admin`.
 
-### Core Data Models (.spy.yaml)
-- **Relay**: Physical relay configuration (GPIO pin, state, display options)
-- **RelayRule**: Automation rules with time/ping triggers
-- **RelayEvent**: Historical state changes
-- **Settings**: System configuration (SMTP, notifications, IOX Net)
-- **PortForward**: Port forwarding rules
-- **AuthResponse**: Login response (token, username, success)
+**Code generation**: Two systems — `serverpod generate` for `.spy.yaml` protocol models, `dart run build_runner build` for Drift table changes.
 
-### Key Services
-- **RelayService**: GPIO control and relay state management
-- **RelaySchedulerService**: Time-based and ping-based automation rules
-- **PowerMonitorService**: INA226 voltage/current reading via I2C
-- **NotificationService**: SMTP email alerts
-- **IoxNetService**: IOX Net VPN management
-- **PortForwardingService**: nftables-based port forwarding
-- **SeedService**: Default data initialization (admin user, 4 relays, settings)
-- **ResetService**: Hardware button factory reset
+**Workspace**: `pubspec.yaml` at repo root is a Dart workspace covering `iox_relay_mini_server` and `iox_relay_mini_client`. `iox_relay_mini_jaspr` is intentionally NOT in the workspace (Jaspr has its own build system).
 
-### API Endpoints
-- **AuthEndpoint**: Login, logout, password change, session validation
-- **RelaysEndpoint**: CRUD for relays, state changes
-- **RelayRulesEndpoint**: Rule management
-- **RelayEventsEndpoint**: Event history queries
-- **DeviceSettingsEndpoint**: System configuration
-- **DeviceMetricEndpoint**: Voltage stream (WebSocket)
-- **IoxNetEndpoint**: IOX Net VPN control
-- **PingWatchEndpoint**: Real-time ping monitoring (WebSocket)
-- **PortForwardingEndpoint**: Port forwarding management
-- **ResetEndpoint**: Factory reset
+---
 
-### Frontend Architecture (Jaspr)
-- Jaspr client-side web framework
-- Custom auth (no serverpod_auth_client dependency)
-- Real-time updates via WebSocket streams
-- Tailwind CSS for styling
-- Pages: Login, Home/Dashboard, Relay Config, Settings, Event History, Ping Watch, Port Forwarding
+## ESP32-P4 Stack (`p4/`)
 
-## Hardware
-- **Single Ethernet port** (no WiFi, no secondary interfaces)
-- **4 GPIO-controlled relays** (outputs only)
-- **INA226** voltage/current sensor via I2C
-- Designed for Raspberry Pi CM4
+### Development Commands
 
-## Code Generation
+**Always source ESP-IDF before any firmware build:**
+```bash
+source /home/john/src/esp/v5.5.2/esp-idf/export.sh
+```
 
-Two code generation systems:
-1. **Serverpod**: `serverpod generate` - generates client/server protocol from `.spy.yaml` models
-2. **Drift**: `dart run build_runner build` - generates database code from Drift table definitions
+```bash
+# Firmware build & flash (Waveshare ESP32-P4-ETH uses /dev/ttyACM0)
+cd p4/firmware
+idf.py build
+idf.py -p /dev/ttyACM0 flash monitor
+idf.py menuconfig    # adjust sdkconfig
 
-Run `serverpod generate` after modifying `.spy.yaml` model files.
-Run `dart run build_runner build` after modifying Drift tables in `database/tables.dart`.
+# Webapp (standalone Dart package — NOT in the workspace pubspec.yaml)
+cd p4/webapp
+dart pub get
+dart analyze
+jaspr build          # output: build/jaspr/
 
-## Important Notes
+# Full P4 build pipeline
+cd p4/webapp && jaspr build
+cp -r build/jaspr/* ../firmware/www/
+cd ../firmware && idf.py build
+```
 
-- Do NOT modify the original `iox_relay_dart` project
-- GPIO functionality requires Linux with appropriate permissions
-- I2C hardware access requires `/dev/i2c-*` device nodes
-- Configuration files are in `config/` directory (development.yaml, production.yaml)
-- No Docker containers needed (no PostgreSQL, no Redis)
-- Workspace pubspec.yaml at project root manages shared dependencies
-- Jaspr package is NOT in the Dart workspace (uses its own build system)
+### Firmware Architecture (`p4/firmware/`)
+
+**Boot sequence** (`main/main.c`): mount LittleFS (`www` + `data`) → `db_init()` + `db_seed()` → `network_init()` (Ethernet EMAC + DHCP) → SNTP → HTTP server → relay service (GPIO) → voltage monitor (INA226 I2C) → scheduler → port forward service.
+
+**Core pinning**: Core 0 handles lwIP/Ethernet/HTTP dispatch. Core 1 handles relay GPIO, scheduler, voltage monitor, ping monitor, JSON store writes, SMTP, port forward relay tasks.
+
+**Database (flat-file JSON store)**: NOT SQLite — `store.c` holds 8 cJSON arrays/objects in RAM, each backed by a JSON file on the `/data/` LittleFS partition (e.g., `/data/relays.json`, `/data/users.json`). All access protected by a single FreeRTOS mutex (`db_lock()` / `db_unlock()`). Mutations write the entire file synchronously. `app_settings` is a single JSON object; all others are arrays with auto-incrementing `id` fields.
+
+**Source layout**:
+- `main/db/` — JSON store init, seed (default admin user, 4 relays, default settings)
+- `main/api/` — `server.c` registers all URI handlers; one `.c/.h` pair per endpoint group
+- `main/services/` — hardware drivers and background tasks (relay GPIO, INA226, ping ICMP, SMTP, port-forward TCP proxy, Ethernet)
+- `main/util/` — cJSON helpers, ISO8601 ↔ `time_t`
+
+**HTTP server (`esp_http_server`)**: Uses `httpd_uri_match_wildcard` for URI matching. **Critical limitation**: wildcard `*` only works at the END of URI patterns. Patterns like `/api/foo/*/bar` are treated as literal strings. For endpoints needing mid-path IDs (e.g., `/api/relays/:id/cycle`), register a single wildcard handler at `/api/relays/*` and parse the suffix in the handler via `sscanf()` + `strncmp()`. Handler count limit is `max_uri_handlers` (currently 48) — exceeding it silently drops registrations.
+
+**WebSockets**: `ws_manager` maintains per-channel client fd lists (max 8 per channel). Three WS endpoints: `/ws/relays` (relay state changes), `/ws/device-metric` (voltage, 2s poll), `/ws/ping-watch`. Token passed as `?token=` query param. When `is_websocket = true`, ESP-IDF handles the WS handshake on the initial GET automatically — do NOT call `httpd_ws_recv_frame()` during the handshake GET.
+
+**Port forwarding**: Application-layer TCP proxy (lwIP sockets, not nftables). One FreeRTOS listener task per enabled rule on Core 1. Max 16 active rules.
+
+**IOX Net**: Stubbed — all endpoints return `success: false` with a "pending" message.
+
+**Flash partitions** (`partitions.csv`):
+| Label | Size | Purpose |
+|-------|------|---------|
+| nvs | 32 KB | Boot config, NVS settings |
+| factory | 4 MB | Firmware binary |
+| www | 8 MB | LittleFS: Jaspr webapp |
+| data | 12 MB | LittleFS: JSON store files |
+
+**Managed components** (`idf_component.yml`): `joltwallet/littlefs` only.
+
+**C compiler flags**: `-Werror=comment` is enabled. Avoid `/*` sequences inside `/* */` block comments (e.g., writing `/api/relays/*` in a block comment triggers this). Use `//` line comments for URI patterns containing wildcards.
+
+### Webapp Architecture (`p4/webapp/`)
+
+Package name: `iox_relay_p4_webapp`. Jaspr `client` mode only (no SSR). All imports use this package name — never `iox_relay_mini_jaspr` or `iox_relay_mini_client`.
+
+**API layer**:
+- `lib/api/api_client.dart` — singleton `ApiClient.instance`; derives base URL from `window.location` (same host:port as the page); for local dev, localhost redirects to device IP; token stored via `setToken()`
+- `lib/api/api_service.dart` — all typed static methods (`ApiService.getRelays()`, etc.)
+- `lib/api/models.dart` — plain Dart model classes with `fromJson`/`toJson`; no Serverpod dependency
+
+**Auth flow** (`lib/serverpod_client.dart`): On startup, reads persisted Bearer token from `localStorage` via `JasprAuthKeyProvider`, calls `ApiClient.instance.setToken()`, then initializes `SessionManager` which validates the token via `ApiService.validateSession()`.
+
+**Connection monitoring** (`lib/services/connection_service.dart`): Heartbeat pings `/api/device/uptime` every 10s. After 5+ consecutive failures, backs off to 30s. App shows `NotConnectedScreen` when disconnected.
+
+**WebSocket auth**: Token passed as `?token=<value>` query parameter (not a header).
+
+**Enum serialization**: Enums use `.name` for serialization (e.g., `RelayAction.energize.name`), and `values.firstWhere((e) => e.name == value)` for parsing. `PingInequality` uses trailing underscore variants (`and_`, `or_`) because `and`/`or` are Dart reserved keywords.
+
+**`PortForward` model**: `externalPortEnd` and `internalPortEnd` are non-nullable `int` (0 or equal to start = single port). Use `end > start` to detect ranges.
+
+**Routing** (`lib/app.dart`): Shell route wraps `MainLayout` around all routes except `/login`. Dynamic relay routes: `/relay1`–`/relay4`. Router redirect guard checks `sessionManager.isSignedIn` and `ConnectionService.isConnected`.
+
+---
+
+## Hardware (both platforms)
+- 4 GPIO-controlled relay outputs only (no analog/digital inputs)
+- INA226 voltage/current sensor via I2C (SDA=GPIO7, SCL=GPIO8, addr=0x40 on P4)
+- Single wired Ethernet port (no WiFi)
+- Raspberry Pi CM4 (original) / Waveshare ESP32-P4 Ethernet (P4 variant, 32MB flash, 32MB PSRAM)
+- P4 Ethernet: IP101 PHY, addr 1, reset GPIO 51, MDC GPIO 31, MDIO GPIO 52

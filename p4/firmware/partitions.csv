@@ -1,0 +1,7 @@
+# Name,    Type,  SubType,  Offset,   Size,   Flags
+# ESP32-P4 Waveshare (25MB flash / 25MB PSRAM)
+nvs,       data,  nvs,      0x9000,   0x8000,
+phy_init,  data,  phy,      0x11000,  0x1000,
+factory,   app,   factory,  0x20000,  4M,
+www,       data,  littlefs, ,         8M,
+data,      data,  littlefs, ,         12M,

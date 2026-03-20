@@ -640,7 +640,7 @@
   ],
   "generator": "pub",
   "generatorVersion": "3.10.7",
-  "flutterRoot": "file:///home/john/flutter",
+  "flutterRoot": "file:///home/john/src/flutter",
   "flutterVersion": "3.38.6",
   "pubCache": "file:///home/john/.pub-cache"
 }

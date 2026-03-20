@@ -1,0 +1,14 @@
+# Dart
+.dart_tool/
+.packages
+pubspec.lock
+
+# Build output
+build/
+
+# Node (Playwright)
+node_modules/
+package-lock.json
+
+# Directory created by dartdoc
+doc/api/
