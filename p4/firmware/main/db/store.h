@@ -7,17 +7,21 @@
 #include <stdbool.h>
 
 /*
- * Flat-file JSON store — replaces SQLite.
+ * Flat-file store — replaces SQLite.
  *
- * Each "table" is a cJSON array held in RAM and persisted as a JSON file
- * on the LittleFS /data/ partition.  All access is protected by a single
- * FreeRTOS mutex (same pattern the old SQLite layer used).
+ * Each "table" is a cJSON array held in RAM and persisted on the LittleFS
+ * /data/ partition.  All access is protected by a single FreeRTOS mutex.
  *
- * Files:
+ * JSON files (full rewrite on every mutation):
  *   /data/users.json          /data/sessions.json
  *   /data/relays.json         /data/relay_rules.json
- *   /data/relay_events.json   /data/app_settings.json
- *   /data/port_forwards.json  /data/voltage_readings.json
+ *   /data/app_settings.json   /data/port_forwards.json
+ *
+ * CSV files (append-only for new records, full rewrite only on retention
+ * cleanup — a failed write corrupts at most the last line):
+ *   /data/relay_events.csv
+ *   /data/voltage_readings.csv
+ *   /data/temperature_readings.csv
  */
 
 /* ── lifecycle ────────────────────────────────────────────────────────────── */
@@ -92,6 +96,9 @@ void store_set_relay_state(int relay_id, int state);
 /** Reset all relay states to 0.  Persists. */
 void store_reset_relay_states(void);
 
+/** Delete all relays (they will be re-seeded on next boot).  Persists. */
+void store_clear_relays(void);
+
 /* ── relay rules ──────────────────────────────────────────────────────────── */
 
 cJSON *store_get_relay_rules(void);
@@ -152,3 +159,11 @@ cJSON *store_get_voltage_readings(void);
 int   store_create_voltage_reading(const char *timestamp, double voltage);
 void  store_delete_old_voltage_readings(const char *cutoff_iso);
 void  store_clear_voltage_readings(void);
+
+/* ── temperature readings ─────────────────────────────────────────────────── */
+
+cJSON *store_get_temperature_readings(void);
+int   store_create_temperature_reading(const char *timestamp,
+                                       double internal_temp, double rtc_temp);
+void  store_delete_old_temperature_readings(const char *cutoff_iso);
+void  store_clear_temperature_readings(void);

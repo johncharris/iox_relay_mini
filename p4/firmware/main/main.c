@@ -7,13 +7,17 @@
  *   3. Initialise Ethernet and wait for IP
  *   4. Start HTTP server (REST API + WebSocket + static files)
  *   5. Initialise relay service (GPIO)
- *   6. Initialise voltage monitor (INA226 via I2C)
- *   7. Initialise relay scheduler (cron + ping monitors)
- *   8. Initialise port forwarding service
+ *   6. Initialise shared I2C bus (SDA=GPIO7, SCL=GPIO8)
+ *   7. Initialise DS3231SN RTC and sync system clock
+ *   8. Initialise voltage monitor (INA226 via I2C)
+ *   9. Initialise temperature monitor (ESP32 internal + DS3231)
+ *  10. Initialise relay scheduler (cron + ping monitors)
+ *  11. Initialise port forwarding service
  *
  * Core affinity:
  *   Core 0 — lwIP, Ethernet driver, HTTP server dispatch
- *   Core 1 — Relay service, scheduler, voltage monitor, ping monitor, port fwd
+ *   Core 1 — Relay service, scheduler, voltage monitor, temp monitor,
+ *            ping monitor, port fwd
  */
 
 #include "esp_log.h"
@@ -28,7 +32,10 @@
 #include "api/ws_manager.h"
 #include "services/network.h"
 #include "services/relay_service.h"
+#include "services/i2c_bus.h"
+#include "services/rtc_ds3231.h"
 #include "services/voltage_monitor.h"
+#include "services/temp_monitor.h"
 #include "services/scheduler.h"
 #include "services/port_fwd_service.h"
 
@@ -95,8 +102,21 @@ void app_main(void)
     /* ── Relay service (GPIO) — Core 1 ─────────────────────────────────── */
     ESP_ERROR_CHECK(relay_service_init());
 
+    /* ── Shared I2C bus (SDA=7, SCL=8) ─────────────────────────────────── */
+    i2c_bus_init(); /* non-fatal if hardware absent */
+
+    /* ── DS3231SN RTC — sync system clock before NTP kicks in ──────────── */
+    if (i2c_bus_get_handle()) {
+        if (rtc_ds3231_init() == ESP_OK) {
+            rtc_ds3231_sync_to_system();
+        }
+    }
+
     /* ── Voltage monitor (INA226 I2C) — Core 1 ─────────────────────────── */
     voltage_monitor_init(); /* non-fatal if hardware absent */
+
+    /* ── Temperature monitor (ESP32 internal + DS3231) — Core 1 ────────── */
+    temp_monitor_init();
 
     /* ── Relay scheduler (cron + ping) — Core 1 ────────────────────────── */
     ESP_ERROR_CHECK(scheduler_init());

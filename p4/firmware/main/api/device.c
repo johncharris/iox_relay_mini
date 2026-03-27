@@ -3,6 +3,7 @@
 #include "db/store.h"
 #include "util/json_helpers.h"
 #include "util/time_util.h"
+#include "services/relay_service.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
@@ -24,8 +25,6 @@ static void reboot_task(void *arg)
 
 static esp_err_t uptime_handler(httpd_req_t *req)
 {
-    if (http_authenticate(req) < 0) return ESP_OK;
-
     db_lock();
     cJSON *settings = store_get_settings();
     int64_t uptime_sec = -1;
@@ -75,11 +74,14 @@ static esp_err_t reset_handler(httpd_req_t *req)
     store_clear_sessions();
     store_clear_port_forwards();
     store_clear_voltage_readings();
+    store_clear_temperature_readings();
     store_reset_settings();
     store_reset_admin_password(
         "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918");
-    store_reset_relay_states();
+    store_clear_relays();
     db_unlock();
+
+    relay_service_all_off();
 
     xTaskCreate(reboot_task, "reset_reboot", 2048, NULL, tskIDLE_PRIORITY + 1, NULL);
     return http_send_result(req, true, "Factory reset complete — rebooting in 5 seconds");

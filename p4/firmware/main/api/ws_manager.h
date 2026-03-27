@@ -4,9 +4,10 @@
 #include <stddef.h>
 
 typedef enum {
-    WS_CHANNEL_RELAYS  = 0,
-    WS_CHANNEL_VOLTAGE = 1,
-    WS_CHANNEL_PING    = 2,
+    WS_CHANNEL_RELAYS      = 0,
+    WS_CHANNEL_VOLTAGE     = 1,
+    WS_CHANNEL_PING        = 2,
+    WS_CHANNEL_TEMPERATURE = 3,
     WS_CHANNEL_COUNT
 } ws_channel_t;
 

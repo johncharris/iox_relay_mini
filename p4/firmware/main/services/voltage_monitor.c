@@ -1,4 +1,5 @@
 #include "voltage_monitor.h"
+#include "i2c_bus.h"
 #include "api/ws_manager.h"
 #include "db/db.h"
 #include "db/store.h"
@@ -14,9 +15,6 @@
 static const char *TAG = "voltage_mon";
 
 /* ── INA226 configuration ────────────────────────────────────────────────── */
-/* Adjust SDA/SCL GPIO to match the Waveshare P4 board */
-#define INA226_I2C_SDA      7
-#define INA226_I2C_SCL      8
 #define INA226_ADDR         0x40
 #define INA226_REG_VOLTAGE  0x02  /* Bus Voltage register */
 
@@ -24,23 +22,14 @@ static const char *TAG = "voltage_mon";
 #define INA226_VOLTAGE_LSB  0.00125f
 
 static float s_latest_voltage = 0.0f;
-static i2c_master_bus_handle_t s_i2c_bus    = NULL;
 static i2c_master_dev_handle_t s_ina226_dev = NULL;
 
 static esp_err_t ina226_init(void)
 {
-    i2c_master_bus_config_t bus_cfg = {
-        .clk_source        = I2C_CLK_SRC_DEFAULT,
-        .i2c_port          = I2C_NUM_0,
-        .scl_io_num        = INA226_I2C_SCL,
-        .sda_io_num        = INA226_I2C_SDA,
-        .glitch_ignore_cnt = 7,
-        .flags.enable_internal_pullup = true,
-    };
-    esp_err_t ret = i2c_new_master_bus(&bus_cfg, &s_i2c_bus);
-    if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "I2C bus init failed: %s", esp_err_to_name(ret));
-        return ret;
+    i2c_master_bus_handle_t bus = i2c_bus_get_handle();
+    if (!bus) {
+        ESP_LOGE(TAG, "I2C bus not initialised");
+        return ESP_ERR_INVALID_STATE;
     }
 
     i2c_device_config_t dev_cfg = {
@@ -48,7 +37,7 @@ static esp_err_t ina226_init(void)
         .device_address  = INA226_ADDR,
         .scl_speed_hz    = 100000,
     };
-    ret = i2c_master_bus_add_device(s_i2c_bus, &dev_cfg, &s_ina226_dev);
+    esp_err_t ret = i2c_master_bus_add_device(bus, &dev_cfg, &s_ina226_dev);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "INA226 device add failed: %s", esp_err_to_name(ret));
         return ret;
@@ -95,8 +84,8 @@ static void voltage_task(void *arg)
             free(text);
         }
 
-        /* Store every 60 s (every 30th 2-second tick) */
-        if (++store_counter >= 30) {
+        /* Store every 60 s (every 12th 5-second tick) */
+        if (++store_counter >= 12) {
             store_counter = 0;
             char now[32];
             time_now_iso8601(now, sizeof(now));
@@ -112,7 +101,7 @@ static void voltage_task(void *arg)
             db_unlock();
         }
 
-        vTaskDelay(pdMS_TO_TICKS(2000));
+        vTaskDelay(pdMS_TO_TICKS(5000));
     }
 }
 

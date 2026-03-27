@@ -22,7 +22,7 @@ class ApiClient {
     final protocol = web.window.location.protocol; // "http:" or "https:"
     if (host.contains('localhost') || host.contains('127.0.0.1')) {
       // During development, target the device directly
-      return 'http://192.168.68.83/';
+      return 'http://192.168.68.82/';
     }
     return '$protocol//$host/';
   }
@@ -81,7 +81,7 @@ class ApiClient {
     var host = web.window.location.host;
     var isHttps = web.window.location.protocol == 'https:';
     if (host.contains('localhost') || host.contains('127.0.0.1')) {
-      host = '192.168.68.83';
+      host = '192.168.68.82';
       isHttps = false;
     }
     final wsScheme = isHttps ? 'wss' : 'ws';

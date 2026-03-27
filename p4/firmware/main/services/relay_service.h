@@ -42,3 +42,6 @@ esp_err_t relay_cycle(int relay_id, relay_trigger_source_t source,
 
 /** Return the current energized state for a relay (by db id). */
 bool relay_get_state(int relay_id);
+
+/** De-energize all relay GPIO pins immediately (used during factory reset). */
+void relay_service_all_off(void);

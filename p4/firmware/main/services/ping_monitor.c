@@ -86,11 +86,15 @@ static bool do_ping(const char *addr)
     config.count       = 1;
     config.timeout_ms  = 5000;
 
-    esp_ping_handle_t ping;
+    esp_ping_handle_t ping = NULL;
     bool success = false;
 
     esp_ping_callbacks_t cbs = {0};
-    esp_ping_new_session(&config, &cbs, &ping);
+    esp_err_t err = esp_ping_new_session(&config, &cbs, &ping);
+    if (err != ESP_OK || !ping) {
+        ESP_LOGW(TAG, "Ping session failed for %s: %s", addr, esp_err_to_name(err));
+        return false;
+    }
     esp_ping_start(ping);
     vTaskDelay(pdMS_TO_TICKS(6000)); /* wait for result */
 
@@ -131,7 +135,7 @@ static void ping_task(void *pvParam)
             .success      = !failed,
         };
         strncpy(msg.address, r->addr1, sizeof(msg.address) - 1);
-        snprintf(msg.message, sizeof(msg.message), "%s → %s",
+        snprintf(msg.message, sizeof(msg.message), "%s - %s",
                  r->addr1, failed ? "unreachable" : "reachable");
         ping_ring_push(&msg);
 

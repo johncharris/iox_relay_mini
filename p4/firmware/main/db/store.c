@@ -12,10 +12,11 @@ static const char *TAG = "store";
 #define PATH_SESSIONS         "/data/sessions.json"
 #define PATH_RELAYS           "/data/relays.json"
 #define PATH_RELAY_RULES      "/data/relay_rules.json"
-#define PATH_RELAY_EVENTS     "/data/relay_events.json"
+#define PATH_RELAY_EVENTS     "/data/relay_events.csv"
 #define PATH_APP_SETTINGS     "/data/app_settings.json"
 #define PATH_PORT_FORWARDS    "/data/port_forwards.json"
-#define PATH_VOLTAGE_READINGS "/data/voltage_readings.json"
+#define PATH_VOLTAGE_READINGS     "/data/voltage_readings.csv"
+#define PATH_TEMPERATURE_READINGS "/data/temperature_readings.csv"
 
 /* ── in-memory tables ────────────────────────────────────────────────────── */
 
@@ -26,7 +27,8 @@ static cJSON *s_relay_rules      = NULL;
 static cJSON *s_relay_events     = NULL;
 static cJSON *s_settings         = NULL;  /* single object, not array */
 static cJSON *s_port_forwards    = NULL;
-static cJSON *s_voltage_readings = NULL;
+static cJSON *s_voltage_readings     = NULL;
+static cJSON *s_temperature_readings = NULL;
 
 static SemaphoreHandle_t s_mutex = NULL;
 
@@ -73,6 +75,263 @@ static cJSON *load_array(const char *path)
     if (j && cJSON_IsArray(j)) return j;
     if (j) cJSON_Delete(j);
     return cJSON_CreateArray();
+}
+
+/* ── CSV helpers for time-series readings ────────────────────────────────── */
+
+// CSV format: id,timestamp,field1,field2,...
+// First line is a header (skipped on load).
+// Empty fields are treated as null.
+
+/** Append a single CSV line to a file (no rewrite). */
+static void csv_append_line(const char *path, const char *line)
+{
+    FILE *f = fopen(path, "a");
+    if (f) {
+        fputs(line, f);
+        fclose(f);
+    } else {
+        ESP_LOGE(TAG, "Cannot append to %s", path);
+    }
+}
+
+/** Write a header line if the file does not exist or is empty. */
+static void csv_ensure_header(const char *path, const char *header)
+{
+    FILE *f = fopen(path, "r");
+    if (f) {
+        fseek(f, 0, SEEK_END);
+        long sz = ftell(f);
+        fclose(f);
+        if (sz > 0) return; // file already has content
+    }
+    f = fopen(path, "w");
+    if (f) {
+        fputs(header, f);
+        fclose(f);
+    }
+}
+
+/** Load voltage CSV into a cJSON array. */
+static cJSON *load_voltage_csv(const char *path)
+{
+    cJSON *arr = cJSON_CreateArray();
+    FILE *f = fopen(path, "r");
+    if (!f) return arr;
+
+    char line[128];
+    bool first = true;
+    while (fgets(line, sizeof(line), f)) {
+        // Skip header
+        if (first) { first = false; continue; }
+
+        int id;
+        char ts[32];
+        double voltage;
+        if (sscanf(line, "%d,%31[^,],%lf", &id, ts, &voltage) == 3) {
+            cJSON *vr = cJSON_CreateObject();
+            cJSON_AddNumberToObject(vr, "id", id);
+            cJSON_AddStringToObject(vr, "timestamp", ts);
+            cJSON_AddNumberToObject(vr, "voltage", voltage);
+            cJSON_AddItemToArray(arr, vr);
+        }
+        // Malformed lines (partial writes) are silently skipped
+    }
+    fclose(f);
+    return arr;
+}
+
+/** Rewrite the entire voltage CSV from the in-memory array. */
+static void save_voltage_csv(const char *path, cJSON *arr)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) { ESP_LOGE(TAG, "Cannot write %s", path); return; }
+
+    fputs("id,timestamp,voltage\n", f);
+    cJSON *item;
+    cJSON_ArrayForEach(item, arr) {
+        fprintf(f, "%d,%s,%.4f\n",
+                cJSON_GetObjectItem(item, "id")->valueint,
+                cJSON_GetStringValue(cJSON_GetObjectItem(item, "timestamp")),
+                cJSON_GetObjectItem(item, "voltage")->valuedouble);
+    }
+    fclose(f);
+}
+
+/** Load temperature CSV into a cJSON array. */
+static cJSON *load_temperature_csv(const char *path)
+{
+    cJSON *arr = cJSON_CreateArray();
+    FILE *f = fopen(path, "r");
+    if (!f) return arr;
+
+    char line[128];
+    bool first = true;
+    while (fgets(line, sizeof(line), f)) {
+        if (first) { first = false; continue; }
+
+        int id;
+        char ts[32];
+        char field_int[32], field_rtc[32];
+
+        // Parse: id,timestamp,internal_temp,rtc_temp
+        // Fields may be empty for null values
+        if (sscanf(line, "%d,%31[^,],%31[^,],%31[^\n]", &id, ts,
+                   field_int, field_rtc) >= 2) {
+            cJSON *tr = cJSON_CreateObject();
+            cJSON_AddNumberToObject(tr, "id", id);
+            cJSON_AddStringToObject(tr, "timestamp", ts);
+
+            if (field_int[0] && strcmp(field_int, "") != 0) {
+                double v;
+                if (sscanf(field_int, "%lf", &v) == 1)
+                    cJSON_AddNumberToObject(tr, "internal_temp", v);
+                else
+                    cJSON_AddNullToObject(tr, "internal_temp");
+            } else {
+                cJSON_AddNullToObject(tr, "internal_temp");
+            }
+
+            if (field_rtc[0] && strcmp(field_rtc, "") != 0) {
+                double v;
+                if (sscanf(field_rtc, "%lf", &v) == 1)
+                    cJSON_AddNumberToObject(tr, "rtc_temp", v);
+                else
+                    cJSON_AddNullToObject(tr, "rtc_temp");
+            } else {
+                cJSON_AddNullToObject(tr, "rtc_temp");
+            }
+
+            cJSON_AddItemToArray(arr, tr);
+        }
+    }
+    fclose(f);
+    return arr;
+}
+
+/** Rewrite the entire temperature CSV from the in-memory array. */
+static void save_temperature_csv(const char *path, cJSON *arr)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) { ESP_LOGE(TAG, "Cannot write %s", path); return; }
+
+    fputs("id,timestamp,internal_temp,rtc_temp\n", f);
+    cJSON *item;
+    cJSON_ArrayForEach(item, arr) {
+        cJSON *it = cJSON_GetObjectItem(item, "internal_temp");
+        cJSON *rt = cJSON_GetObjectItem(item, "rtc_temp");
+        fprintf(f, "%d,%s,",
+                cJSON_GetObjectItem(item, "id")->valueint,
+                cJSON_GetStringValue(cJSON_GetObjectItem(item, "timestamp")));
+        if (it && !cJSON_IsNull(it))
+            fprintf(f, "%.2f", it->valuedouble);
+        fputc(',', f);
+        if (rt && !cJSON_IsNull(rt))
+            fprintf(f, "%.2f", rt->valuedouble);
+        fputc('\n', f);
+    }
+    fclose(f);
+}
+
+/** Load relay events CSV into a cJSON array.
+ *  Format: id,relay_id,timestamp,state,trigger_source,reason,rule_id
+ *  reason may be empty (null), rule_id may be empty (null). */
+static cJSON *load_events_csv(const char *path)
+{
+    cJSON *arr = cJSON_CreateArray();
+    FILE *f = fopen(path, "r");
+    if (!f) return arr;
+
+    char line[256];
+    bool first = true;
+    while (fgets(line, sizeof(line), f)) {
+        if (first) { first = false; continue; }
+
+        // Strip trailing newline
+        size_t len = strlen(line);
+        if (len > 0 && line[len - 1] == '\n') line[len - 1] = '\0';
+
+        // Parse fixed fields: id,relay_id,timestamp,state,trigger_source
+        int id, relay_id, state, trigger_source;
+        char ts[32];
+        int pos = 0;
+        if (sscanf(line, "%d,%d,%31[^,],%d,%d%n",
+                   &id, &relay_id, ts, &state, &trigger_source, &pos) < 5)
+            continue;
+
+        cJSON *ev = cJSON_CreateObject();
+        cJSON_AddNumberToObject(ev, "id", id);
+        cJSON_AddNumberToObject(ev, "relay_id", relay_id);
+        cJSON_AddStringToObject(ev, "timestamp", ts);
+        cJSON_AddNumberToObject(ev, "state", state);
+        cJSON_AddNumberToObject(ev, "trigger_source", trigger_source);
+
+        // Remaining: ,reason,rule_id
+        // Advance past the comma after trigger_source
+        const char *rest = line + pos;
+        if (*rest == ',') rest++;
+
+        // Find the last comma to split reason and rule_id
+        const char *last_comma = strrchr(rest, ',');
+        if (last_comma) {
+            // reason is everything before last_comma
+            size_t reason_len = last_comma - rest;
+            if (reason_len > 0) {
+                char reason[192];
+                if (reason_len >= sizeof(reason)) reason_len = sizeof(reason) - 1;
+                memcpy(reason, rest, reason_len);
+                reason[reason_len] = '\0';
+                cJSON_AddStringToObject(ev, "reason", reason);
+            } else {
+                cJSON_AddNullToObject(ev, "reason");
+            }
+            // rule_id is after last_comma
+            const char *rule_str = last_comma + 1;
+            if (*rule_str && *rule_str != '\n') {
+                int rule_id;
+                if (sscanf(rule_str, "%d", &rule_id) == 1)
+                    cJSON_AddNumberToObject(ev, "rule_id", rule_id);
+                else
+                    cJSON_AddNullToObject(ev, "rule_id");
+            } else {
+                cJSON_AddNullToObject(ev, "rule_id");
+            }
+        } else {
+            cJSON_AddNullToObject(ev, "reason");
+            cJSON_AddNullToObject(ev, "rule_id");
+        }
+
+        cJSON_AddItemToArray(arr, ev);
+    }
+    fclose(f);
+    return arr;
+}
+
+/** Rewrite the entire relay events CSV from the in-memory array. */
+static void save_events_csv(const char *path, cJSON *arr)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) { ESP_LOGE(TAG, "Cannot write %s", path); return; }
+
+    fputs("id,relay_id,timestamp,state,trigger_source,reason,rule_id\n", f);
+    cJSON *item;
+    cJSON_ArrayForEach(item, arr) {
+        cJSON *reason = cJSON_GetObjectItem(item, "reason");
+        cJSON *rule   = cJSON_GetObjectItem(item, "rule_id");
+        fprintf(f, "%d,%d,%s,%d,%d,",
+                cJSON_GetObjectItem(item, "id")->valueint,
+                cJSON_GetObjectItem(item, "relay_id")->valueint,
+                cJSON_GetStringValue(cJSON_GetObjectItem(item, "timestamp")),
+                cJSON_GetObjectItem(item, "state")->valueint,
+                cJSON_GetObjectItem(item, "trigger_source")->valueint);
+        if (reason && !cJSON_IsNull(reason))
+            fputs(reason->valuestring, f);
+        fputc(',', f);
+        if (rule && !cJSON_IsNull(rule))
+            fprintf(f, "%d", rule->valueint);
+        fputc('\n', f);
+    }
+    fclose(f);
 }
 
 /* ── ID helpers ──────────────────────────────────────────────────────────── */
@@ -138,9 +397,16 @@ esp_err_t store_init(void)
     s_sessions         = load_array(PATH_SESSIONS);
     s_relays           = load_array(PATH_RELAYS);
     s_relay_rules      = load_array(PATH_RELAY_RULES);
-    s_relay_events     = load_array(PATH_RELAY_EVENTS);
+    s_relay_events     = load_events_csv(PATH_RELAY_EVENTS);
     s_port_forwards    = load_array(PATH_PORT_FORWARDS);
-    s_voltage_readings = load_array(PATH_VOLTAGE_READINGS);
+    s_voltage_readings     = load_voltage_csv(PATH_VOLTAGE_READINGS);
+    s_temperature_readings = load_temperature_csv(PATH_TEMPERATURE_READINGS);
+
+    csv_ensure_header(PATH_RELAY_EVENTS,
+                      "id,relay_id,timestamp,state,trigger_source,reason,rule_id\n");
+    csv_ensure_header(PATH_VOLTAGE_READINGS, "id,timestamp,voltage\n");
+    csv_ensure_header(PATH_TEMPERATURE_READINGS,
+                      "id,timestamp,internal_temp,rtc_temp\n");
 
     /* Settings is a single object, not an array */
     s_settings = load_json_file(PATH_APP_SETTINGS);
@@ -168,7 +434,8 @@ void store_deinit(void)
     cJSON_Delete(s_relay_events);     s_relay_events = NULL;
     cJSON_Delete(s_settings);         s_settings = NULL;
     cJSON_Delete(s_port_forwards);    s_port_forwards = NULL;
-    cJSON_Delete(s_voltage_readings); s_voltage_readings = NULL;
+    cJSON_Delete(s_voltage_readings);     s_voltage_readings = NULL;
+    cJSON_Delete(s_temperature_readings); s_temperature_readings = NULL;
 }
 
 void store_lock(void)   { xSemaphoreTake(s_mutex, portMAX_DELAY); }
@@ -358,6 +625,13 @@ void store_reset_relay_states(void)
     save_json_file(PATH_RELAYS, s_relays);
 }
 
+void store_clear_relays(void)
+{
+    cJSON_Delete(s_relays);
+    s_relays = cJSON_CreateArray();
+    save_json_file(PATH_RELAYS, s_relays);
+}
+
 /* ── relay rules ─────────────────────────────────────────────────────────── */
 
 cJSON *store_get_relay_rules(void) { return s_relay_rules; }
@@ -395,7 +669,7 @@ void store_clear_relay_rules(void)
     save_json_file(PATH_RELAY_RULES, s_relay_rules);
 }
 
-/* ── relay events ────────────────────────────────────────────────────────── */
+/* ── relay events (CSV-backed) ────────────────────────────────────────────── */
 
 cJSON *store_get_relay_events(void) { return s_relay_events; }
 
@@ -419,7 +693,17 @@ int store_create_relay_event(int relay_id, const char *timestamp,
     else
         cJSON_AddNullToObject(ev, "rule_id");
     cJSON_AddItemToArray(s_relay_events, ev);
-    save_json_file(PATH_RELAY_EVENTS, s_relay_events);
+
+    char line[256];
+    int n = snprintf(line, sizeof(line), "%d,%d,%s,%d,%d,",
+                     id, relay_id, timestamp, state, trigger_source);
+    if (reason)
+        n += snprintf(line + n, sizeof(line) - n, "%s", reason);
+    n += snprintf(line + n, sizeof(line) - n, ",");
+    if (rule_id > 0)
+        n += snprintf(line + n, sizeof(line) - n, "%d", rule_id);
+    snprintf(line + n, sizeof(line) - n, "\n");
+    csv_append_line(PATH_RELAY_EVENTS, line);
     return id;
 }
 
@@ -439,7 +723,7 @@ void store_delete_old_events(const char *cutoff_iso)
         }
         item = next;
     }
-    if (changed) save_json_file(PATH_RELAY_EVENTS, s_relay_events);
+    if (changed) save_events_csv(PATH_RELAY_EVENTS, s_relay_events);
 }
 
 void store_clear_events(const int *relay_ids, int relay_id_count)
@@ -465,7 +749,7 @@ void store_clear_events(const int *relay_ids, int relay_id_count)
             item = next;
         }
     }
-    save_json_file(PATH_RELAY_EVENTS, s_relay_events);
+    save_events_csv(PATH_RELAY_EVENTS, s_relay_events);
 }
 
 /* ── app settings ────────────────────────────────────────────────────────── */
@@ -558,7 +842,7 @@ void store_clear_port_forwards(void)
     save_json_file(PATH_PORT_FORWARDS, s_port_forwards);
 }
 
-/* ── voltage readings ────────────────────────────────────────────────────── */
+/* ── voltage readings (CSV-backed) ───────────────────────────────────────── */
 
 cJSON *store_get_voltage_readings(void) { return s_voltage_readings; }
 
@@ -570,7 +854,10 @@ int store_create_voltage_reading(const char *timestamp, double voltage)
     cJSON_AddStringToObject(vr, "timestamp", timestamp);
     cJSON_AddNumberToObject(vr, "voltage", voltage);
     cJSON_AddItemToArray(s_voltage_readings, vr);
-    save_json_file(PATH_VOLTAGE_READINGS, s_voltage_readings);
+
+    char line[96];
+    snprintf(line, sizeof(line), "%d,%s,%.4f\n", id, timestamp, voltage);
+    csv_append_line(PATH_VOLTAGE_READINGS, line);
     return id;
 }
 
@@ -590,12 +877,72 @@ void store_delete_old_voltage_readings(const char *cutoff_iso)
         }
         item = next;
     }
-    if (changed) save_json_file(PATH_VOLTAGE_READINGS, s_voltage_readings);
+    if (changed) save_voltage_csv(PATH_VOLTAGE_READINGS, s_voltage_readings);
 }
 
 void store_clear_voltage_readings(void)
 {
     cJSON_Delete(s_voltage_readings);
     s_voltage_readings = cJSON_CreateArray();
-    save_json_file(PATH_VOLTAGE_READINGS, s_voltage_readings);
+    save_voltage_csv(PATH_VOLTAGE_READINGS, s_voltage_readings);
+}
+
+/* ── temperature readings (CSV-backed) ───────────────────────────────────── */
+
+cJSON *store_get_temperature_readings(void) { return s_temperature_readings; }
+
+int store_create_temperature_reading(const char *timestamp,
+                                     double internal_temp, double rtc_temp)
+{
+    int id = next_id(s_temperature_readings);
+    cJSON *tr = cJSON_CreateObject();
+    cJSON_AddNumberToObject(tr, "id", id);
+    cJSON_AddStringToObject(tr, "timestamp", timestamp);
+    if (internal_temp > -999.0)
+        cJSON_AddNumberToObject(tr, "internal_temp", internal_temp);
+    else
+        cJSON_AddNullToObject(tr, "internal_temp");
+    if (rtc_temp > -999.0)
+        cJSON_AddNumberToObject(tr, "rtc_temp", rtc_temp);
+    else
+        cJSON_AddNullToObject(tr, "rtc_temp");
+    cJSON_AddItemToArray(s_temperature_readings, tr);
+
+    char line[96];
+    int n = snprintf(line, sizeof(line), "%d,%s,", id, timestamp);
+    if (internal_temp > -999.0)
+        n += snprintf(line + n, sizeof(line) - n, "%.2f", internal_temp);
+    n += snprintf(line + n, sizeof(line) - n, ",");
+    if (rtc_temp > -999.0)
+        n += snprintf(line + n, sizeof(line) - n, "%.2f", rtc_temp);
+    snprintf(line + n, sizeof(line) - n, "\n");
+    csv_append_line(PATH_TEMPERATURE_READINGS, line);
+    return id;
+}
+
+void store_delete_old_temperature_readings(const char *cutoff_iso)
+{
+    bool changed = false;
+    int idx = 0;
+    cJSON *item = s_temperature_readings->child;
+    while (item) {
+        cJSON *next = item->next;
+        const char *ts = cJSON_GetStringValue(cJSON_GetObjectItem(item, "timestamp"));
+        if (ts && strcmp(ts, cutoff_iso) < 0) {
+            cJSON_DeleteItemFromArray(s_temperature_readings, idx);
+            changed = true;
+        } else {
+            idx++;
+        }
+        item = next;
+    }
+    if (changed) save_temperature_csv(PATH_TEMPERATURE_READINGS,
+                                       s_temperature_readings);
+}
+
+void store_clear_temperature_readings(void)
+{
+    cJSON_Delete(s_temperature_readings);
+    s_temperature_readings = cJSON_CreateArray();
+    save_temperature_csv(PATH_TEMPERATURE_READINGS, s_temperature_readings);
 }

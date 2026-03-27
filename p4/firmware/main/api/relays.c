@@ -39,7 +39,44 @@ static cJSON *relay_to_api_json(cJSON *r)
     cJSON *toff = cJSON_GetObjectItem(r, "turn_off_button_label");
     (toff && !cJSON_IsNull(toff)) ? cJSON_AddStringToObject(j, "turnOffButtonLabel", toff->valuestring)
                                   : cJSON_AddNullToObject(j, "turnOffButtonLabel");
-    cJSON_AddNullToObject(j, "rules");
+    /* Attach rules for this relay */
+    int relay_id = cJSON_GetObjectItem(r, "id")->valueint;
+    cJSON *rules_arr = cJSON_CreateArray();
+    cJSON *all_rules = store_get_relay_rules();
+    cJSON *rule;
+    cJSON_ArrayForEach(rule, all_rules) {
+        cJSON *rid = cJSON_GetObjectItem(rule, "relay_id");
+        if (rid && rid->valueint == relay_id) {
+            cJSON *rj = cJSON_CreateObject();
+            cJSON_AddNumberToObject(rj, "id",                       cJSON_GetObjectItem(rule, "id")->valueint);
+            cJSON_AddNumberToObject(rj, "relayId",                  rid->valueint);
+            cJSON_AddNumberToObject(rj, "action",                   cJSON_GetObjectItem(rule, "action")->valueint);
+            cJSON_AddNumberToObject(rj, "trigger",                  cJSON_GetObjectItem(rule, "trigger")->valueint);
+            cJSON_AddNumberToObject(rj, "hour",                     cJSON_GetObjectItem(rule, "hour")->valueint);
+            cJSON_AddNumberToObject(rj, "minute",                   cJSON_GetObjectItem(rule, "minute")->valueint);
+            cJSON_AddNumberToObject(rj, "weekDay",                  cJSON_GetObjectItem(rule, "week_day")->valueint);
+            cJSON *dis = cJSON_GetObjectItem(rule, "disabled");
+            cJSON_AddBoolToObject  (rj, "disabled",                 dis ? dis->valueint : 0);
+            cJSON *days = cJSON_GetObjectItem(rule, "days");
+            if (days && cJSON_IsArray(days)) {
+                cJSON_AddItemToObject(rj, "days", cJSON_Duplicate(days, true));
+            } else if (days && cJSON_IsString(days)) {
+                cJSON *parsed = cJSON_Parse(days->valuestring);
+                cJSON_AddItemToObject(rj, "days", parsed ? parsed : cJSON_CreateArray());
+            } else {
+                cJSON_AddNullToObject(rj, "days");
+            }
+            cJSON_AddNumberToObject(rj, "pingInequality",           cJSON_GetObjectItem(rule, "ping_inequality")->valueint);
+            cJSON_AddStringToObject(rj, "pingAddress1",  cJSON_GetStringValue(cJSON_GetObjectItem(rule, "ping_address1")) ?: "");
+            cJSON_AddStringToObject(rj, "pingAddress2",  cJSON_GetStringValue(cJSON_GetObjectItem(rule, "ping_address2")) ?: "");
+            cJSON_AddNumberToObject(rj, "pingFrequency",            cJSON_GetObjectItem(rule, "ping_frequency")->valueint);
+            cJSON_AddNumberToObject(rj, "pingFailuresBeforeAction", cJSON_GetObjectItem(rule, "ping_failures_before_action")->valueint);
+            cJSON_AddNumberToObject(rj, "pingWaitAfterActionSeconds", cJSON_GetObjectItem(rule, "ping_wait_after_action_sec")->valueint);
+            cJSON_AddNumberToObject(rj, "retryCount",               cJSON_GetObjectItem(rule, "retry_count")->valueint);
+            cJSON_AddItemToArray(rules_arr, rj);
+        }
+    }
+    cJSON_AddItemToObject(j, "rules", rules_arr);
     return j;
 }
 

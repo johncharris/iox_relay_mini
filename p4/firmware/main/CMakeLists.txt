@@ -17,12 +17,16 @@ idf_component_register(
         "api/ping_watch.c"
         "api/device_metric.c"
         "api/voltage_hist.c"
+        "api/temperature.c"
         "api/static_files.c"
         "api/ws_manager.c"
         "services/relay_service.c"
         "services/scheduler.c"
         "services/ping_monitor.c"
+        "services/i2c_bus.c"
         "services/voltage_monitor.c"
+        "services/rtc_ds3231.c"
+        "services/temp_monitor.c"
         "services/notification.c"
         "services/auth_service.c"
         "services/port_fwd_service.c"
@@ -38,6 +42,7 @@ idf_component_register(
         esp_wifi
         nvs_flash
         driver
+        esp_driver_tsens
         esp_timer
         mbedtls
         vfs

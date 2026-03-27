@@ -168,3 +168,12 @@ bool relay_get_state(int relay_id)
     }
     return false;
 }
+
+void relay_service_all_off(void)
+{
+    for (int i = 0; i < s_relay_count; i++) {
+        s_relays[i].energized = false;
+        gpio_set(s_relays[i].gpio_pin, false);
+    }
+    ESP_LOGI(TAG, "All relay GPIOs de-energized");
+}

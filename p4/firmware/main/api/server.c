@@ -11,6 +11,7 @@
 #include "ping_watch.h"
 #include "device_metric.h"
 #include "voltage_hist.h"
+#include "temperature.h"
 #include "static_files.h"
 #include "esp_log.h"
 #include <string.h>
@@ -38,7 +39,7 @@ static const httpd_uri_t uri_cors_options = {
 httpd_handle_t server_start(void)
 {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.max_uri_handlers = 48;
+    config.max_uri_handlers = 56;
     config.stack_size        = 8192;
     config.task_priority     = tskIDLE_PRIORITY + 5;
     config.core_id           = 0;   /* Core 0: network I/O */
@@ -118,6 +119,13 @@ httpd_handle_t server_start(void)
     /* Voltage history */
     httpd_register_uri_handler(server, &uri_voltage_history);
     httpd_register_uri_handler(server, &uri_voltage_history_csv);
+
+    /* Temperature + RTC */
+    httpd_register_uri_handler(server, &uri_temperature_current);
+    httpd_register_uri_handler(server, &uri_temperature_history);
+    httpd_register_uri_handler(server, &uri_rtc_get_time);
+    httpd_register_uri_handler(server, &uri_rtc_sync);
+    httpd_register_uri_handler(server, &uri_temperature_ws);
 
     /* Static files — catch-all, must be last */
     httpd_register_uri_handler(server, &uri_static_files);

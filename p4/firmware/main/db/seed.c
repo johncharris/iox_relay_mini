@@ -11,7 +11,7 @@
 static const char *TAG = "seed";
 
 /* Relay GPIO pins — adjust to match the Waveshare P4 relay board wiring */
-static const int RELAY_GPIO_PINS[4] = {4, 5, 6, 7};
+static const int RELAY_GPIO_PINS[4] = {27, 32, 33, 47};
 
 static void sha256_hex(const char *input, char out_hex[65])
 {
