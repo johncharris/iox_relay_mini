@@ -1,0 +1,108 @@
+/*
+ * IOX Relay Mini — ESP32-DevKitC overlay
+ *
+ * Adds:
+ *   - 4 relay GPIO outputs (GPIO4, GPIO13, GPIO14, GPIO33)
+ *   - Ethernet (EMAC + LAN8720 PHY via RMII)
+ *   - MDIO pinctrl (MDC=GPIO23, MDIO=GPIO18)
+ *
+ * RMII data pins are fixed in hardware (GPIO19/22/21/25/26/27/0)
+ * and cannot be remapped.
+ *
+ * Peripherals disabled to free RMII-conflicting pins:
+ *   - SPI3 (GPIO18, 19, 23, 5)
+ *   - I2C0 (GPIO21, 22)
+ *   - I2S0 (GPIO25)
+ *   - I2S1 (GPIO18, 19)
+ *   - SPI2 (GPIO13, 14)
+ *
+ * If the LAN8720 module is not connected, the Ethernet interface
+ * will simply not get link — the system still boots and can be
+ * reached via WiFi AP (if enabled) or serial.
+ */
+
+#include <zephyr/dt-bindings/pinctrl/esp-pinctrl-common.h>
+#include <zephyr/dt-bindings/pinctrl/esp32-pinctrl.h>
+#include <zephyr/dt-bindings/pinctrl/esp32-gpio-sigmap.h>
+
+/ {
+	relays {
+		compatible = "gpio-leds";
+
+		relay0: relay_0 {
+			gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
+			label = "Relay 1";
+		};
+
+		relay1: relay_1 {
+			gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>;
+			label = "Relay 2";
+		};
+
+		relay2: relay_2 {
+			gpios = <&gpio0 14 GPIO_ACTIVE_HIGH>;
+			label = "Relay 3";
+		};
+
+		relay3: relay_3 {
+			gpios = <&gpio1 1 GPIO_ACTIVE_HIGH>;
+			label = "Relay 4";
+		};
+	};
+
+	aliases {
+		relay0 = &relay0;
+		relay1 = &relay1;
+		relay2 = &relay2;
+		relay3 = &relay3;
+	};
+};
+
+/* ── Disable peripherals that conflict with RMII / relay pins ──────────── */
+
+&spi2 {
+	status = "disabled";
+};
+
+&spi3 {
+	status = "disabled";
+};
+
+&i2c0 {
+	status = "disabled";
+};
+
+&i2s0 {
+	status = "disabled";
+};
+
+&i2s1 {
+	status = "disabled";
+};
+
+/* ── MDIO + Ethernet (LAN8720 via RMII) ───────────────────────────────── */
+
+&pinctrl {
+	mdio_default: mdio_default {
+		group1 {
+			pinmux = <SMI_MDC_GPIO23>,
+				 <SMI_MDIO_GPIO18>;
+		};
+	};
+};
+
+&mdio {
+	pinctrl-0 = <&mdio_default>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	phy: ethernet-phy@0 {
+		compatible = "ethernet-phy";
+		reg = <0>;
+	};
+};
+
+&eth {
+	status = "okay";
+	phy-handle = <&phy>;
+};

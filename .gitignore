@@ -1,6 +1,7 @@
 # Dart
 .dart_tool/
 .packages
+pubspec.lock
 
 # Node
 node_modules/
@@ -12,3 +13,26 @@ package-lock.json
 
 # OS
 .DS_Store
+Thumbs.db
+
+# Zephyr / west build
+zephyr/build/
+zephyr/flash.bin
+zephyr/twister-out/
+
+# ESP-IDF build
+p4/firmware/build/
+p4/firmware/managed_components/
+p4/firmware/dependencies.lock
+p4/firmware/sdkconfig.old
+
+# Webapp build output
+p4/webapp/build/
+p4/webapp/.dart_tool/
+
+# Compressed webapp assets served from firmware
+p4/firmware/www/*.gz
+
+# Python
+__pycache__/
+*.pyc

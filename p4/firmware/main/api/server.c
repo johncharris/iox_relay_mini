@@ -12,11 +12,50 @@
 #include "device_metric.h"
 #include "voltage_hist.h"
 #include "temperature.h"
+#include "wifi.h"
 #include "static_files.h"
 #include "esp_log.h"
 #include <string.h>
 
 static const char *TAG = "server";
+
+// Captive portal handler — Android/iOS check these URLs to detect internet.
+// Returning 204 tells the OS "connectivity is fine", preventing the
+// "no internet" warning that causes phones to prefer cellular data.
+static esp_err_t captive_portal_handler(httpd_req_t *req)
+{
+    httpd_resp_set_status(req, "204 No Content");
+    httpd_resp_send(req, NULL, 0);
+    return ESP_OK;
+}
+
+// Android connectivity check
+static const httpd_uri_t uri_captive_generate204 = {
+    .uri      = "/generate_204",
+    .method   = HTTP_GET,
+    .handler  = captive_portal_handler,
+};
+
+// Android alternate connectivity check
+static const httpd_uri_t uri_captive_gen204 = {
+    .uri      = "/gen_204",
+    .method   = HTTP_GET,
+    .handler  = captive_portal_handler,
+};
+
+// Apple connectivity check — expects 200 with "Success" body
+static esp_err_t apple_captive_handler(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "text/html");
+    httpd_resp_sendstr(req, "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>");
+    return ESP_OK;
+}
+
+static const httpd_uri_t uri_captive_apple = {
+    .uri      = "/hotspot-detect.html",
+    .method   = HTTP_GET,
+    .handler  = apple_captive_handler,
+};
 
 // CORS preflight handler — responds to OPTIONS on any /api/ path
 static esp_err_t cors_options_handler(httpd_req_t *req)
@@ -43,6 +82,7 @@ httpd_handle_t server_start(void)
     config.stack_size        = 8192;
     config.task_priority     = tskIDLE_PRIORITY + 5;
     config.core_id           = 0;   /* Core 0: network I/O */
+    config.max_open_sockets  = 16;
     config.uri_match_fn      = httpd_uri_match_wildcard;
     config.lru_purge_enable  = true;
 
@@ -51,6 +91,11 @@ httpd_handle_t server_start(void)
         ESP_LOGE(TAG, "Failed to start HTTP server");
         return NULL;
     }
+
+    /* Captive portal — prevent phones from flagging "no internet" */
+    httpd_register_uri_handler(server, &uri_captive_generate204);
+    httpd_register_uri_handler(server, &uri_captive_gen204);
+    httpd_register_uri_handler(server, &uri_captive_apple);
 
     /* CORS preflight */
     httpd_register_uri_handler(server, &uri_cors_options);
@@ -126,6 +171,11 @@ httpd_handle_t server_start(void)
     httpd_register_uri_handler(server, &uri_rtc_get_time);
     httpd_register_uri_handler(server, &uri_rtc_sync);
     httpd_register_uri_handler(server, &uri_temperature_ws);
+
+    /* WiFi AP */
+    httpd_register_uri_handler(server, &uri_wifi_status);
+    httpd_register_uri_handler(server, &uri_wifi_config);
+    httpd_register_uri_handler(server, &uri_wifi_clients);
 
     /* Static files — catch-all, must be last */
     httpd_register_uri_handler(server, &uri_static_files);

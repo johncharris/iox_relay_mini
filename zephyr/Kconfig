@@ -1,0 +1,54 @@
+mainmenu "IOX Relay Mini"
+
+config IOX_RELAY_COUNT
+	int "Number of relay outputs"
+	default 4
+
+config IOX_WIFI_AP
+	bool "Enable WiFi Access Point"
+	depends on WIFI
+	default n
+
+config IOX_VOLTAGE_ADC
+	bool "Enable voltage monitoring via ADC (voltage divider)"
+	depends on ADC
+	default n
+
+config IOX_RTC
+	bool "Enable hardware RTC (chip-integrated counter)"
+	depends on COUNTER
+	default n
+
+config IOX_PING_MONITOR
+	bool "Enable ping monitor"
+	default n
+
+config IOX_PING_MAX_RULES
+	int "Maximum ping monitor rules"
+	depends on IOX_PING_MONITOR
+	default 16
+
+config IOX_PORT_FORWARD
+	bool "Enable TCP port forwarding"
+	default y
+
+config IOX_PORT_FWD_MAX_RULES
+	int "Maximum port forward rules"
+	depends on IOX_PORT_FORWARD
+	default 16
+
+config IOX_PORT_FWD_MAX_RELAY_THREADS
+	int "Maximum concurrent port forward connections"
+	depends on IOX_PORT_FORWARD
+	default 32
+
+config IOX_TEMP_SENSOR
+	bool "Enable temperature sensor"
+	depends on SENSOR
+	default n
+
+config IOX_STATIC_FS
+	bool "Serve static files from filesystem"
+	default n
+
+source "Kconfig.zephyr"

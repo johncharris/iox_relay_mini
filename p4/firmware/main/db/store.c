@@ -793,6 +793,9 @@ void store_reset_settings(void)
     cJSON_AddNumberToObject(s_settings, "voltage_high_threshold", 14.0);
     cJSON_AddNumberToObject(s_settings, "voltage_low_threshold", 10.0);
     cJSON_AddNumberToObject(s_settings, "iox_net_enabled", 0);
+    cJSON_AddStringToObject(s_settings, "wifi_ap_ssid", "IOX-Relay");
+    cJSON_AddStringToObject(s_settings, "wifi_ap_password", "ioxrelay");
+    cJSON_AddNumberToObject(s_settings, "wifi_ap_channel", 1);
     cJSON_AddNullToObject(s_settings, "device_start_time");
     save_json_file(PATH_APP_SETTINGS, s_settings);
 }

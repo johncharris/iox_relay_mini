@@ -4,18 +4,20 @@
  * Boot sequence:
  *   1. Mount LittleFS partitions (www = webapp, data = JSON store)
  *   2. Initialise flat-file JSON store and seed default data
- *   3. Initialise Ethernet and wait for IP
- *   4. Start HTTP server (REST API + WebSocket + static files)
- *   5. Initialise relay service (GPIO)
- *   6. Initialise shared I2C bus (SDA=GPIO7, SCL=GPIO8)
- *   7. Initialise DS3231SN RTC and sync system clock
- *   8. Initialise voltage monitor (INA226 via I2C)
- *   9. Initialise temperature monitor (ESP32 internal + DS3231)
- *  10. Initialise relay scheduler (cron + ping monitors)
- *  11. Initialise port forwarding service
+ *   3. Initialise Ethernet (LAN8720 RMII) and wait for IP
+ *   4. Initialise WiFi AP (ESP32-C6 via SDIO) + NAPT routing
+ *   5. Start HTTP server (REST API + WebSocket + static files)
+ *   6. Initialise relay service (GPIO)
+ *   7. Initialise shared I2C bus (SDA=GPIO7, SCL=GPIO8)
+ *   8. Initialise DS3231SN RTC and sync system clock
+ *   9. Initialise LCD display (ST7701 MIPI-DSI + GT911 touch via I2C)
+ *  10. Initialise voltage monitor (INA226 via I2C)
+ *  11. Initialise temperature monitor (ESP32 internal + DS3231)
+ *  12. Initialise relay scheduler (cron + ping monitors)
+ *  13. Initialise port forwarding service
  *
  * Core affinity:
- *   Core 0 — lwIP, Ethernet driver, HTTP server dispatch
+ *   Core 0 — lwIP, Ethernet driver, WiFi (C6 SDIO), HTTP server dispatch
  *   Core 1 — Relay service, scheduler, voltage monitor, temp monitor,
  *            ping monitor, port fwd
  */
@@ -38,6 +40,9 @@
 #include "services/temp_monitor.h"
 #include "services/scheduler.h"
 #include "services/port_fwd_service.h"
+#include "services/wifi_ap.h"
+#include "services/display.h"
+#include "services/display_ui.h"
 
 static const char *TAG = "main";
 
@@ -82,8 +87,13 @@ void app_main(void)
     ESP_ERROR_CHECK(db_init());
     ESP_ERROR_CHECK(db_seed());
 
-    /* ── Network (Ethernet) ─────────────────────────────────────────────── */
+    /* ── Network (Ethernet — LAN8720 RMII) ──────────────────────────────── */
     ESP_ERROR_CHECK(network_init());
+
+    /* ── WiFi AP (ESP32-C6 via SDIO) — non-fatal ────────────────────────── */
+    if (wifi_ap_init() != ESP_OK) {
+        ESP_LOGW(TAG, "WiFi AP not available — Ethernet-only mode");
+    }
 
     /* NTP sync */
     esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
@@ -112,6 +122,14 @@ void app_main(void)
         }
     }
 
+    /* ── LCD display (ST7701 MIPI-DSI + GT911 touch) ────────────────────── */
+    if (display_init() == ESP_OK) {
+        display_ui_init();
+        display_ui_start();
+    } else {
+        ESP_LOGW(TAG, "Display not available — headless mode");
+    }
+
     /* ── Voltage monitor (INA226 I2C) — Core 1 ─────────────────────────── */
     voltage_monitor_init(); /* non-fatal if hardware absent */
 
@@ -124,6 +142,9 @@ void app_main(void)
     /* ── Port forwarding service — Core 1 ──────────────────────────────── */
     port_fwd_service_init();
 
-    ESP_LOGI(TAG, "IOX Relay P4 ready. IP: %s",
-             network_get_ip() ? network_get_ip() : "(waiting)");
+    const char *eth_ip = network_get_ip();
+    const char *wifi_ip = wifi_ap_get_ip();
+    ESP_LOGI(TAG, "IOX Relay P4 ready. Ethernet: %s | WiFi AP: %s",
+             eth_ip ? eth_ip : "(no link)",
+             wifi_ip ? wifi_ip : "(inactive)");
 }

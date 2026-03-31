@@ -31,6 +31,10 @@ idf_component_register(
         "services/auth_service.c"
         "services/port_fwd_service.c"
         "services/network.c"
+        "services/wifi_ap.c"
+        "services/display.c"
+        "services/display_ui.c"
+        "api/wifi.c"
         "util/json_helpers.c"
         "util/time_util.c"
     INCLUDE_DIRS "."
@@ -52,4 +56,5 @@ idf_component_register(
         lwip
         json
         joltwallet__littlefs
+        esp_lcd
 )

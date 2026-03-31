@@ -1,0 +1,12 @@
+/* Enlarge the storage partition for JSON store data */
+/delete-node/ &storage_partition;
+
+&flash0 {
+	partitions {
+		/* 256KB storage partition for LittleFS /data */
+		storage_partition: partition@c0000 {
+			label = "storage";
+			reg = <0x000c0000 0x00040000>;
+		};
+	};
+};

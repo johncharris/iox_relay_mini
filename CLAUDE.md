@@ -80,16 +80,16 @@ cd ../firmware && idf.py build
 
 ### Firmware Architecture (`p4/firmware/`)
 
-**Boot sequence** (`main/main.c`): mount LittleFS (`www` + `data`) → `db_init()` + `db_seed()` → `network_init()` (Ethernet EMAC + DHCP) → SNTP → HTTP server → relay service (GPIO) → voltage monitor (INA226 I2C) → scheduler → port forward service.
+**Boot sequence** (`main/main.c`): mount LittleFS (`www` + `data`) → `db_init()` + `db_seed()` → `network_init()` (Ethernet LAN8720 RMII + DHCP) → `wifi_ap_init()` (ESP32-C6 SoftAP + NAPT) → SNTP → HTTP server → relay service (GPIO) → voltage monitor (INA226 I2C) → scheduler → port forward service.
 
-**Core pinning**: Core 0 handles lwIP/Ethernet/HTTP dispatch. Core 1 handles relay GPIO, scheduler, voltage monitor, ping monitor, JSON store writes, SMTP, port forward relay tasks.
+**Core pinning**: Core 0 handles lwIP/Ethernet/WiFi (C6 SDIO)/HTTP dispatch. Core 1 handles relay GPIO, scheduler, voltage monitor, ping monitor, JSON store writes, SMTP, port forward relay tasks.
 
 **Database (flat-file JSON store)**: NOT SQLite — `store.c` holds 8 cJSON arrays/objects in RAM, each backed by a JSON file on the `/data/` LittleFS partition (e.g., `/data/relays.json`, `/data/users.json`). All access protected by a single FreeRTOS mutex (`db_lock()` / `db_unlock()`). Mutations write the entire file synchronously. `app_settings` is a single JSON object; all others are arrays with auto-incrementing `id` fields.
 
 **Source layout**:
 - `main/db/` — JSON store init, seed (default admin user, 4 relays, default settings)
 - `main/api/` — `server.c` registers all URI handlers; one `.c/.h` pair per endpoint group
-- `main/services/` — hardware drivers and background tasks (relay GPIO, INA226, ping ICMP, SMTP, port-forward TCP proxy, Ethernet)
+- `main/services/` — hardware drivers and background tasks (relay GPIO, INA226, ping ICMP, SMTP, port-forward TCP proxy, Ethernet, WiFi AP)
 - `main/util/` — cJSON helpers, ISO8601 ↔ `time_t`
 
 **HTTP server (`esp_http_server`)**: Uses `httpd_uri_match_wildcard` for URI matching. **Critical limitation**: wildcard `*` only works at the END of URI patterns. Patterns like `/api/foo/*/bar` are treated as literal strings. For endpoints needing mid-path IDs (e.g., `/api/relays/:id/cycle`), register a single wildcard handler at `/api/relays/*` and parse the suffix in the handler via `sscanf()` + `strncmp()`. Handler count limit is `max_uri_handlers` (currently 48) — exceeding it silently drops registrations.
@@ -108,7 +108,7 @@ cd ../firmware && idf.py build
 | www | 8 MB | LittleFS: Jaspr webapp |
 | data | 12 MB | LittleFS: JSON store files |
 
-**Managed components** (`idf_component.yml`): `joltwallet/littlefs` only.
+**Managed components** (`idf_component.yml`): `joltwallet/littlefs`, `espressif/esp_wifi_remote` (pulls in `esp_hosted` for C6 SDIO WiFi).
 
 **C compiler flags**: `-Werror=comment` is enabled. Avoid `/*` sequences inside `/* */` block comments (e.g., writing `/api/relays/*` in a block comment triggers this). Use `//` line comments for URI patterns containing wildcards.
 
@@ -138,6 +138,7 @@ Package name: `iox_relay_p4_webapp`. Jaspr `client` mode only (no SSR). All impo
 ## Hardware (both platforms)
 - 4 GPIO-controlled relay outputs only (no analog/digital inputs)
 - INA226 voltage/current sensor via I2C (SDA=GPIO7, SCL=GPIO8, addr=0x40 on P4)
-- Single wired Ethernet port (no WiFi)
-- Raspberry Pi CM4 (original) / Waveshare ESP32-P4 Ethernet (P4 variant, 32MB flash, 32MB PSRAM)
-- P4 Ethernet: IP101 PHY, addr 1, reset GPIO 51, MDC GPIO 31, MDIO GPIO 52
+- Raspberry Pi CM4 (original) / Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3 (P4 variant, 32MB flash, 32MB PSRAM)
+- P4 Ethernet: External LAN8720 RMII module — TXD0=34, TXD1=35, TX_EN=49, RXD0=29, RXD1=30, CRS_DV=28, REF_CLK=50, MDC=31, MDIO=52, nRST=51, PHY addr 0
+- P4 WiFi: Onboard ESP32-C6-MINI via SDIO (CLK=18, CMD=19, D0-D3=14-17, RST=54) — SoftAP mode with NAPT routing to Ethernet
+- P4 Display: 4.3" MIPI-DSI LCD + GT911 touch (I2C 0x5D on shared bus) — reserved for future use

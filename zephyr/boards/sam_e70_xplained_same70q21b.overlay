@@ -1,0 +1,62 @@
+/*
+ * IOX Relay Mini — SAM E70 Xplained overlay
+ *
+ * Adds:
+ *   - 4 relay GPIO outputs on PIOC (PC0, PC1, PC2, PC3)
+ *   - 256 KB storage partition for LittleFS (replaces MCUboot slot1/scratch)
+ *   - SD card (HSMCI) for webapp static files via FAT
+ *
+ * Ethernet (GMAC + LAN8720 PHY) and MDIO are already enabled
+ * in the board's common dtsi — no overlay changes needed.
+ *
+ * Relay pins PC0–PC3 are exposed on the J502 header and do not
+ * conflict with any peripherals enabled in the base board DTS.
+ */
+
+/ {
+	relays {
+		compatible = "gpio-leds";
+
+		relay0: relay_0 {
+			gpios = <&pioc 0 GPIO_ACTIVE_HIGH>;
+			label = "Relay 1";
+		};
+
+		relay1: relay_1 {
+			gpios = <&pioc 1 GPIO_ACTIVE_HIGH>;
+			label = "Relay 2";
+		};
+
+		relay2: relay_2 {
+			gpios = <&pioc 2 GPIO_ACTIVE_HIGH>;
+			label = "Relay 3";
+		};
+
+		relay3: relay_3 {
+			gpios = <&pioc 3 GPIO_ACTIVE_HIGH>;
+			label = "Relay 4";
+		};
+	};
+
+	aliases {
+		relay0 = &relay0;
+		relay1 = &relay1;
+		relay2 = &relay2;
+		relay3 = &relay3;
+	};
+};
+
+/* ── Reclaim MCUboot slot1/scratch for LittleFS storage ────────────────── */
+
+/delete-node/ &slot1_partition;
+/delete-node/ &scratch_partition;
+
+&flash0 {
+	partitions {
+		/* 256 KB storage partition for LittleFS /data */
+		storage_partition: partition@1c0000 {
+			label = "storage";
+			reg = <0x001c0000 0x00040000>;
+		};
+	};
+};
