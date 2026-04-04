@@ -3,8 +3,9 @@
  *
  * Adds:
  *   - 4 relay GPIO outputs on PIOC (PC0, PC1, PC2, PC3)
- *   - 256 KB storage partition for LittleFS (replaces MCUboot slot1/scratch)
- *   - SD card (HSMCI) for webapp static files via FAT
+ *   - Two LittleFS partitions (replaces MCUboot slot1/scratch):
+ *       www_partition (320 KB) — pre-flashed webapp static files
+ *       storage_partition (64 KB) — JSON data store
  *
  * Ethernet (GMAC + LAN8720 PHY) and MDIO are already enabled
  * in the board's common dtsi — no overlay changes needed.
@@ -46,17 +47,23 @@
 	};
 };
 
-/* ── Reclaim MCUboot slot1/scratch for LittleFS storage ────────────────── */
+/* ── Reclaim MCUboot slot1/scratch for two LittleFS partitions ─────────── */
 
 /delete-node/ &slot1_partition;
 /delete-node/ &scratch_partition;
 
 &flash0 {
 	partitions {
-		/* 256 KB storage partition for LittleFS /data */
-		storage_partition: partition@1c0000 {
+		/* 320 KB www partition for webapp static files (LittleFS, read-only at runtime) */
+		www_partition: partition@100000 {
+			label = "www";
+			reg = <0x00100000 0x00050000>;
+		};
+
+		/* 64 KB storage partition for JSON data store (LittleFS, read-write) */
+		storage_partition: partition@150000 {
 			label = "storage";
-			reg = <0x001c0000 0x00040000>;
+			reg = <0x00150000 0x00010000>;
 		};
 	};
 };

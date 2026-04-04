@@ -52,3 +52,6 @@ target_sources(app PRIVATE
 )
 
 target_include_directories(app PRIVATE src)
+
+# Zephyr HTTP server iterable section for resource registration
+zephyr_linker_sources(SECTIONS sections-rom.ld)

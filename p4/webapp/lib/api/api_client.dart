@@ -22,7 +22,7 @@ class ApiClient {
     final protocol = web.window.location.protocol; // "http:" or "https:"
     if (host.contains('localhost') || host.contains('127.0.0.1')) {
       // During development, target the device directly
-      return 'http://192.168.68.67/';
+      return 'http://192.168.68.77/';
     }
     return '$protocol//$host/';
   }
@@ -81,13 +81,18 @@ class ApiClient {
     var host = web.window.location.host;
     var isHttps = web.window.location.protocol == 'https:';
     if (host.contains('localhost') || host.contains('127.0.0.1')) {
-      host = '192.168.68.67';
+      host = '192.168.68.77';
       isHttps = false;
     }
     final wsScheme = isHttps ? 'wss' : 'ws';
     final tokenParam = _token != null ? '?token=${Uri.encodeQueryComponent(_token!)}' : '';
     final url = '$wsScheme://$host/$path$tokenParam';
-    return web.WebSocket(url);
+    print('[WS] Connecting to: $url');
+    final socket = web.WebSocket(url);
+    socket.onopen = (web.Event _) {
+      print('[WS] Connected to $path');
+    }.toJS;
+    return socket;
   }
 }
 

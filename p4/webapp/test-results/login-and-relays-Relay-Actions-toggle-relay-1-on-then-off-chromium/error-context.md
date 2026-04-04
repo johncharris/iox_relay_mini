@@ -1,0 +1,64 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e7]:
+      - img [ref=e9]
+      - generic [ref=e11]:
+        - heading "IOX Relay Mini" [level=1] [ref=e12]
+        - paragraph [ref=e13]: Control System
+    - navigation [ref=e14]:
+      - link "Dashboard" [ref=e15] [cursor=pointer]:
+        - /url: "#"
+        - img [ref=e16]
+        - text: Dashboard
+      - paragraph [ref=e19]: I/O Control
+      - link "Relays" [ref=e20] [cursor=pointer]:
+        - /url: "#"
+        - img [ref=e21]
+        - text: Relays
+      - paragraph [ref=e24]: Network
+      - link "Ping Watch" [ref=e25] [cursor=pointer]:
+        - /url: "#"
+        - img [ref=e26]
+        - text: Ping Watch
+      - link "Port Forwarding" [ref=e28] [cursor=pointer]:
+        - /url: "#"
+        - img [ref=e29]
+        - text: Port Forwarding
+      - paragraph [ref=e32]: System
+      - link "Event History" [ref=e33] [cursor=pointer]:
+        - /url: "#"
+        - img [ref=e34]
+        - text: Event History
+      - link "Voltage Trend" [ref=e36] [cursor=pointer]:
+        - /url: "#"
+        - img [ref=e37]
+        - text: Voltage Trend
+      - link "Settings" [ref=e39] [cursor=pointer]:
+        - /url: "#"
+        - img [ref=e40]
+        - text: Settings
+    - generic [ref=e43]:
+      - generic [ref=e44]:
+        - img [ref=e46]
+        - generic [ref=e48]:
+          - paragraph [ref=e49]: Admin User
+          - paragraph [ref=e50]: System Administrator
+      - button "Logout" [ref=e51] [cursor=pointer]:
+        - img [ref=e52]
+  - generic [ref=e54]:
+    - banner [ref=e55]:
+      - generic [ref=e56]:
+        - generic [ref=e58]:
+          - heading "Dashboard" [level=2] [ref=e59]
+          - paragraph [ref=e60]: System Overview
+        - generic [ref=e61]:
+          - generic [ref=e62]:
+            - img [ref=e63]
+            - generic [ref=e65]: "-"
+          - generic [ref=e68]: Connected
+    - main [ref=e69]:
+      - generic [ref=e70]: Loading relays...
+```

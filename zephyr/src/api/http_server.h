@@ -3,27 +3,30 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* ── HTTP methods ────────────────────────────────────────────────────────── */
-
-#define HTTP_GET     0
-#define HTTP_POST    1
-#define HTTP_PUT     2
-#define HTTP_PATCH   3
-#define HTTP_DELETE  4
-#define HTTP_OPTIONS 5
+/*
+ * HTTP methods — provided by Zephyr's enum http_method:
+ *   HTTP_GET, HTTP_POST, HTTP_PUT, HTTP_PATCH, HTTP_DELETE, HTTP_OPTIONS
+ * (from <zephyr/net/http/method.h> included transitively)
+ */
+#include <zephyr/net/http/server.h>
+#include <zephyr/net/http/service.h>
 
 /* ── Request / Response ──────────────────────────────────────────────────── */
 
 struct http_request {
-    int    sock;                  /* client socket fd */
-    int    method;                /* HTTP_GET, HTTP_POST, etc. */
+    int    sock;                  /* WS socket fd (not used for plain HTTP) */
+    int    method;                /* enum http_method value */
     char   uri[256];              /* request URI (path only, no query) */
     char   query[256];            /* query string (after '?') */
     char  *body;                  /* allocated request body (NULL if none) */
     int    body_len;
-    char   headers[2048];         /* raw headers for extraction */
-    bool   is_websocket;          /* set after upgrade */
-    bool   keep_alive;            /* Connection: keep-alive */
+    char   headers[2048];         /* reconstructed "Name: value\r\n" for header lookup */
+    bool   is_websocket;          /* set for WebSocket connections */
+    bool   keep_alive;
+
+    /* Bridge internals — set by Zephyr callback, used by response helpers */
+    struct http_response_ctx *_resp_ctx;
+    char  *_resp_body_alloc;      /* malloc'd response body copy */
 };
 
 typedef int (*http_handler_t)(struct http_request *req);
@@ -36,25 +39,21 @@ struct http_route {
     const char     *pattern;      /* URI pattern (exact or trailing wildcard) */
     int             method;
     http_handler_t  handler;
-    bool            websocket;    /* if true, upgrade before calling handler */
+    bool            websocket;    /* if true, this is a WebSocket handler */
 };
 
-/* Register a route. Returns 0 on success, -1 if table full. */
+/* Register a route for internal dispatch. Returns 0 on success, -1 if full. */
 int http_server_register(const char *pattern, int method,
                          http_handler_t handler, bool websocket);
 
-/* ── Server lifecycle ────────────────────────────────────────────────────── */
-
-/* Start the HTTP server on the given port. Spawns listener thread.
- * Returns 0 on success. */
-int http_server_start(int port);
-
-/* Stop the server and close all connections. */
-void http_server_stop(void);
+/*
+ * Server lifecycle is managed by Zephyr's http_server_start() / http_server_stop()
+ * from <zephyr/net/http/server.h>.  Do NOT re-declare them here.
+ */
 
 /* ── Response helpers ────────────────────────────────────────────────────── */
 
-/* Send a raw HTTP response with headers. */
+/* Send a complete HTTP response with body. Body is copied internally. */
 int http_send_response(struct http_request *req, int status_code,
                        const char *content_type,
                        const char *body, size_t body_len);
@@ -62,15 +61,9 @@ int http_send_response(struct http_request *req, int status_code,
 /* Send a response with no body (e.g. 204). */
 int http_send_status(struct http_request *req, int status_code);
 
-/* Send response data in chunks (for large bodies). */
-int http_send_headers(struct http_request *req, int status_code,
-                      const char *content_type, size_t content_length);
-int http_send_data(struct http_request *req, const char *data, size_t len);
-
 /* ── Header helpers ──────────────────────────────────────────────────────── */
 
-/* Get a header value. Returns NULL if not found. Result points into
- * req->headers — do NOT free. Copies into buf, returns buf. */
+/* Get a header value. Copies into buf, returns buf. NULL if not found. */
 const char *http_get_header(struct http_request *req, const char *name,
                             char *buf, size_t buf_len);
 

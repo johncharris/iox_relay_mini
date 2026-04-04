@@ -45,7 +45,7 @@ int db_seed(void)
         char pw_hash[65];
         sha256_hex("admin", pw_hash);
         store_create_user("admin", pw_hash, now);
-        LOG_INF("Seeded default admin user");
+        LOG_INF("Seeded default admin user (hash=%.16s...)", pw_hash);
     }
 
     /* relays */

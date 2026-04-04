@@ -78,14 +78,18 @@ class ApiService {
       try {
         final data = jsonDecode(event.data.toString()) as Map<String, dynamic>;
         controller.add(Relay.fromJson(data));
-      } catch (_) {}
+      } catch (e) {
+        print('[WS] relays parse error: $e');
+      }
     }.toJS;
 
-    socket.onclose = (web.CloseEvent _) {
+    socket.onclose = (web.CloseEvent e) {
+      print('[WS] relays closed: code=${e.code} reason=${e.reason}');
       controller.close();
     }.toJS;
 
-    socket.onerror = (web.Event _) {
+    socket.onerror = (web.Event e) {
+      print('[WS] relays error: ${e.type}');
       controller.close();
     }.toJS;
 

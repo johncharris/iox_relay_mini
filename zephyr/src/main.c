@@ -60,7 +60,7 @@ static void ipv4_addr_handler(struct net_mgmt_event_callback *cb,
     }
 }
 
-/* LittleFS mount for /data on storage_partition */
+/* LittleFS mount for /data on storage_partition (JSON store, read-write) */
 FS_LITTLEFS_DECLARE_DEFAULT_CONFIG(data_fs_cfg);
 
 static struct fs_mount_t data_mount = {
@@ -70,7 +70,17 @@ static struct fs_mount_t data_mount = {
     .mnt_point = "/data",
 };
 
-static int mount_data_fs(void)
+/* LittleFS mount for /www on www_partition (webapp, read-only) */
+FS_LITTLEFS_DECLARE_DEFAULT_CONFIG(www_fs_cfg);
+
+static struct fs_mount_t www_mount = {
+    .type = FS_LITTLEFS,
+    .fs_data = &www_fs_cfg,
+    .storage_dev = (void *)FIXED_PARTITION_ID(www_partition),
+    .mnt_point = "/www",
+};
+
+static int mount_filesystems(void)
 {
     int ret = fs_mount(&data_mount);
     if (ret != 0) {
@@ -81,8 +91,20 @@ static int mount_data_fs(void)
     struct fs_statvfs stat;
     ret = fs_statvfs("/data", &stat);
     if (ret == 0) {
-        LOG_INF("LittleFS mounted at /data — %lu/%lu blocks used",
-                stat.f_blocks - stat.f_bfree, stat.f_blocks);
+        LOG_INF("LittleFS /data — %lu/%lu blocks free",
+                stat.f_bfree, stat.f_blocks);
+    }
+
+    ret = fs_mount(&www_mount);
+    if (ret != 0) {
+        LOG_WRN("Failed to mount /www: %d (webapp not available)", ret);
+        return 0;  // non-fatal, device still works via API
+    }
+
+    ret = fs_statvfs("/www", &stat);
+    if (ret == 0) {
+        LOG_INF("LittleFS /www — %lu/%lu blocks free",
+                stat.f_bfree, stat.f_blocks);
     }
     return 0;
 }
@@ -92,11 +114,11 @@ static int mount_data_fs(void)
 #include <ff.h>
 #include <zephyr/storage/disk_access.h>
 
-static FATFS www_fat_fs;
+static FATFS sd_fat_fs;
 
-static struct fs_mount_t www_mount = {
+static struct fs_mount_t sd_mount = {
     .type = FS_FATFS,
-    .fs_data = &www_fat_fs,
+    .fs_data = &sd_fat_fs,
     .mnt_point = "/SD:",
 };
 
@@ -104,13 +126,13 @@ static int mount_www_fs(void)
 {
     int ret;
 
-    // Check if SD disk driver registered
-    ret = disk_access_status("SD");
-    LOG_INF("disk_access_status(\"SD\") = %d", ret);
+    // Debug: try explicit disk init before mount
+    ret = disk_access_init("SD");
+    LOG_INF("disk_access_init(\"SD\") = %d", ret);
 
     // SD card may need time after power-on; retry a few times
     for (int attempt = 0; attempt < 5; attempt++) {
-        ret = fs_mount(&www_mount);
+        ret = fs_mount(&sd_mount);
         if (ret == 0) {
             break;
         }
@@ -136,8 +158,8 @@ int main(void)
 {
     LOG_INF("IOX Relay Mini (Zephyr) starting...");
 
-    /* Mount filesystem */
-    int ret = mount_data_fs();
+    /* Mount filesystems */
+    int ret = mount_filesystems();
     if (ret != 0) {
         LOG_ERR("Cannot mount /data — halting");
         return ret;
@@ -230,8 +252,8 @@ int main(void)
         LOG_WRN("No IP address after 30s — starting server on 0.0.0.0 anyway");
     }
 
-    /* Start HTTP server */
-    int srv_ret = http_server_start(80);
+    /* Start Zephyr HTTP server (port configured via HTTP_SERVICE_DEFINE) */
+    int srv_ret = http_server_start();
     if (srv_ret != 0) {
         LOG_ERR("Failed to start HTTP server: %d", srv_ret);
         return srv_ret;

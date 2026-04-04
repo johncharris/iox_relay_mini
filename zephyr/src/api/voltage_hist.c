@@ -57,11 +57,9 @@ static int csv_handler(struct http_request *req)
     }
     db_unlock();
 
-    // Send with Content-Disposition header
-    http_send_headers(req, 200, "text/csv", pos);
-    http_send_data(req, csv, pos);
+    int ret = http_send_response(req, 200, "text/csv", csv, pos);
     free(csv);
-    return 0;
+    return ret;
 }
 
 void voltage_hist_register_routes(void)

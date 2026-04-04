@@ -60,10 +60,13 @@ int auth_login(const char *username, const char *password, char token_out[65])
     char pw_hash[65];
     sha256_hex(password, pw_hash);
 
+    LOG_INF("Login attempt: user=%s hash=%.16s...", username, pw_hash);
+
     db_lock();
 
     cJSON *user = store_find_user(username, pw_hash);
     if (!user) {
+        LOG_WRN("No matching user found");
         db_unlock();
         return -1;
     }
