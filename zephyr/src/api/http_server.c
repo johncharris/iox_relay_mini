@@ -483,7 +483,9 @@ extern struct http_resource_detail_dynamic static_files_fallback_detail;
 
 static uint16_t s_http_port = 80;
 
-HTTP_SERVICE_DEFINE(iox_http, NULL, &s_http_port, 8, 8, NULL,
+HTTP_SERVICE_DEFINE(iox_http, NULL, &s_http_port,
+                    CONFIG_HTTP_SERVER_MAX_CLIENTS,
+                    CONFIG_HTTP_SERVER_MAX_CLIENTS, NULL,
                     (struct http_resource_detail *)&static_files_fallback_detail,
                     NULL);
 
